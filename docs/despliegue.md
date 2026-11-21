@@ -84,6 +84,6 @@ az keyvault secret show --vault-name <kv-aulaconecta-dev-xxxxx> -n seed-password
 |---|---|
 | `RequestDisallowedByPolicy` | La región no está en la lista permitida (paso 1). |
 | `AuthorizationFailed` al crear role assignments | El bootstrap no se aplicó o falta `OWNER_OBJECT_ID`/`AZURE_*`. |
-| `AADSTS70021: No matching federated identity` | El nombre del repo o del environment no coincide con las credenciales federadas. |
+| `AADSTS700213: No matching federated identity` | El `sub` del token no coincide. GitHub usa el formato `repo:owner@id/repo@id:...` en repos nuevos: revisa `github_oidc_subject_repo` en el bootstrap. |
 | La app responde 503 en `/api/health` | Mira *Log stream* de la Web App; suele ser la referencia a Key Vault aún sin permisos (espera 5 min y reinicia). |
 | Error al crear el presupuesto (`budget`) | Algunas ofertas no permiten budgets por API: pon `enable_budget = false` y créalo desde el portal (Cost Management). |

@@ -2,8 +2,8 @@
 # o por un terraform.tfvars local; no se guardan aquí.
 environment = "dev"
 
-# CAMBIAR por una región permitida: bash scripts/check-allowed-regions.sh
-location = "eastus2"
+# Regiones permitidas en la suscripción: eastus, chilecentral, westus, southcentralus, brazilsouth.
+location = "southcentralus" # eastus tiene PostgreSQL restringido para esta suscripción
 
 app_service_sku    = "B1"
 enable_signalr     = false

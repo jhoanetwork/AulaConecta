@@ -119,22 +119,21 @@ resource "azurerm_user_assigned_identity" "github" {
 locals {
   federated_subjects = merge(
     {
-      "rama-main"    = "repo:${var.github_repository}:ref:refs/heads/main"
-      "pull-request" = "repo:${var.github_repository}:pull_request"
+      "rama-main"    = "repo:${var.github_oidc_subject_repo}:ref:refs/heads/main"
+      "pull-request" = "repo:${var.github_oidc_subject_repo}:pull_request"
     },
-    { for env in var.github_environments : "environment-${env}" => "repo:${var.github_repository}:environment:${env}" }
+    { for env in var.github_environments : "environment-${env}" => "repo:${var.github_oidc_subject_repo}:environment:${env}" }
   )
 }
 
 resource "azurerm_federated_identity_credential" "github" {
   for_each = local.federated_subjects
 
-  name                = "github-${each.key}"
-  resource_group_name = azurerm_resource_group.tfstate.name
-  parent_id           = azurerm_user_assigned_identity.github.id
-  audience            = ["api://AzureADTokenExchange"]
-  issuer              = "https://token.actions.githubusercontent.com"
-  subject             = each.value
+  name                      = "github-${each.key}"
+  user_assigned_identity_id = azurerm_user_assigned_identity.github.id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = "https://token.actions.githubusercontent.com"
+  subject                   = each.value
 }
 
 # Contributor: crea y modifica recursos.

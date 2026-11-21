@@ -1,5 +1,5 @@
 # Copia este archivo como terraform.tfvars (está ignorado por git) y completa los valores.
 subscription_id   = "00000000-0000-0000-0000-000000000000"
-location          = "region-permitida" # ver scripts/check-allowed-regions.sh
+location          = "southcentralus" # permitidas: eastus, chilecentral, westus, southcentralus, brazilsouth
 owner_email       = "tu-correo@ejemplo.com"
 github_repository = "jhoanetwork/AulaConecta"
