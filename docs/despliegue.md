@@ -17,7 +17,12 @@ Elige una región de la lista y confirma que tenga PostgreSQL Flexible Server:
 ```bash
 az postgres flexible-server list-skus --location <region> -o table | head
 ```
-Escribe esa región en `infra/environments/dev.tfvars` (`location = "..."`).
+En Windows, prueba de verdad las cuotas (App Service F1/B1 y PostgreSQL) de cada región con:
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\probe-regions.ps1
+```
+Escribe una región con todo en OK en `infra/environments/dev.tfvars` (`location = "..."`).
+En esta suscripción quedó `westus` (eastus y southcentralus tienen PostgreSQL restringido y sin cuota de App Service).
 
 ## 2. Registrar los proveedores de recursos (una vez por suscripción)
 ```bash
