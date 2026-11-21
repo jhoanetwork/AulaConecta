@@ -3,7 +3,7 @@
 environment = "dev"
 
 # Regiones permitidas en la suscripción: eastus, chilecentral, westus, southcentralus, brazilsouth.
-location = "eastus"
+location = "southcentralus" # eastus tiene PostgreSQL restringido para esta suscripción
 
 app_service_sku    = "B1"
 enable_signalr     = false
