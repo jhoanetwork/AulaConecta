@@ -91,22 +91,20 @@ def dashboard(user: CurrentUser, db: DB) -> dict:
         bookings_q = bookings_q.where(TutoringBooking.student_id == user.id)
     else:
         bookings_q = bookings_q.where(TutoringBooking.teacher_id == user.id)
-    upcoming = [
-        b for b in db.scalars(bookings_q.order_by(TutoringBooking.starts_at)).all() if as_utc(b.starts_at) >= now
-    ]
+    upcoming = [b for b in db.scalars(bookings_q.order_by(TutoringBooking.starts_at)).all() if as_utc(b.ends_at) >= now]
     agenda = [
         {
             "id": b.id,
             "title": f"Tutoría: {b.course.name}",
             "subtitle": b.student.full_name if user.role != Role.estudiante else b.teacher.full_name,
-            "starts_at": b.starts_at,
-            "ends_at": b.ends_at,
+            "starts_at": as_utc(b.starts_at),
+            "ends_at": as_utc(b.ends_at),
             "modality": b.modality.value,
             "status": b.status.value,
         }
         for b in upcoming[:5]
     ]
-    next_tutoring = next((b.starts_at for b in upcoming if b.status == BookingStatus.aceptada), None)
+    next_tutoring = next((as_utc(b.starts_at) for b in upcoming if b.status == BookingStatus.aceptada), None)
 
     if user.role == Role.estudiante:
         subs = db.execute(
@@ -203,7 +201,7 @@ def submissions_to_review(user: CurrentUser, db: DB) -> list[dict]:
             "student": s.student.full_name,
             "assignment": s.assignment.title,
             "course": s.assignment.course.name,
-            "submitted_at": s.submitted_at,
+            "submitted_at": as_utc(s.submitted_at),
         }
         for s in rows
     ]

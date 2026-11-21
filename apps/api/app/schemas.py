@@ -1,8 +1,13 @@
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
 from app.models import BookingStatus, ConsultationStatus, Modality, Role, SubmissionStatus
+from app.security import as_utc
+
+# Toda fecha que sale de la API lleva zona horaria (UTC); el front la muestra en hora de Bogotá.
+UTCDateTime = Annotated[datetime, AfterValidator(as_utc)]
 
 
 class ORM(BaseModel):
@@ -65,7 +70,7 @@ class ConversationOut(BaseModel):
     subtitle: str | None = None
     other_user: UserBrief | None = None
     last_message: str | None = None
-    last_message_at: datetime | None = None
+    last_message_at: UTCDateTime | None = None
     unread: int = 0
 
 
@@ -80,7 +85,7 @@ class MessageOut(ORM):
     sender: UserBrief
     body: str
     attachment: AttachmentOut | None
-    created_at: datetime
+    created_at: UTCDateTime
 
 
 # --------------------------------- Anuncios ----------------------------------
@@ -90,7 +95,7 @@ class AnnouncementIn(BaseModel):
     course_id: int | None = None
     important: bool = False
     pinned: bool = False
-    event_at: datetime | None = None
+    event_at: UTCDateTime | None = None
     attachment_id: int | None = None
 
 
@@ -100,8 +105,8 @@ class AnnouncementOut(ORM):
     body: str
     important: bool
     pinned: bool
-    event_at: datetime | None
-    created_at: datetime
+    event_at: UTCDateTime | None
+    created_at: UTCDateTime
     author: UserBrief
     course: CourseOut | None
     attachment: AttachmentOut | None
@@ -129,7 +134,7 @@ class StatusIn(BaseModel):
 class ReplyOut(ORM):
     id: int
     body: str
-    created_at: datetime
+    created_at: UTCDateTime
     author: UserBrief
 
 
@@ -140,8 +145,8 @@ class ConsultationOut(ORM):
     body: str
     status: ConsultationStatus
     is_public: bool
-    created_at: datetime
-    updated_at: datetime
+    created_at: UTCDateTime
+    updated_at: UTCDateTime
     student: UserBrief
     teacher: UserBrief | None
     course: CourseOut
@@ -155,15 +160,15 @@ class ConsultationDetail(ConsultationOut):
 
 # --------------------------------- Tutorías ----------------------------------
 class SlotIn(BaseModel):
-    starts_at: datetime
-    ends_at: datetime
+    starts_at: UTCDateTime
+    ends_at: UTCDateTime
 
 
 class SlotOut(ORM):
     id: int
     teacher_id: int
-    starts_at: datetime
-    ends_at: datetime
+    starts_at: UTCDateTime
+    ends_at: UTCDateTime
     is_booked: bool
 
 
@@ -176,7 +181,7 @@ class BookingIn(BaseModel):
 
 class DecisionIn(BaseModel):
     action: str = Field(pattern="^(aceptar|rechazar|proponer)$")
-    proposed_starts_at: datetime | None = None
+    proposed_starts_at: UTCDateTime | None = None
 
 
 class RespondIn(BaseModel):
@@ -185,9 +190,9 @@ class RespondIn(BaseModel):
 
 class BookingOut(ORM):
     id: int
-    starts_at: datetime
-    ends_at: datetime
-    proposed_starts_at: datetime | None
+    starts_at: UTCDateTime
+    ends_at: UTCDateTime
+    proposed_starts_at: UTCDateTime | None
     modality: Modality
     reason: str
     status: BookingStatus
@@ -201,7 +206,7 @@ class AssignmentOut(BaseModel):
     id: int
     title: str
     course: str
-    due_at: datetime
+    due_at: UTCDateTime
     status: SubmissionStatus | None = None
 
 
@@ -210,5 +215,5 @@ class NotificationOut(ORM):
     kind: str
     title: str
     link: str
-    read_at: datetime | None
-    created_at: datetime
+    read_at: UTCDateTime | None
+    created_at: UTCDateTime

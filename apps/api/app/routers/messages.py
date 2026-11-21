@@ -82,10 +82,11 @@ def list_conversations(user: CurrentUser, db: DB) -> list[ConversationOut]:
                 subtitle=subtitle,
                 other_user=other,
                 last_message=preview,
-                last_message_at=last.created_at if last else conv.created_at,
+                last_message_at=last.created_at if last else None,
                 unread=db.scalar(unread_q) or 0,
             )
         )
+    # Conversaciones con actividad reciente primero; grupos sin mensajes al final.
     out.sort(key=lambda c: as_utc(c.last_message_at) or datetime.min.replace(tzinfo=UTC), reverse=True)
     return out
 
