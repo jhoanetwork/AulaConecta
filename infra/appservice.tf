@@ -43,6 +43,8 @@ resource "azurerm_linux_web_app" "main" {
     }
   }
 
+  # ANTHROPIC_API_KEY apunta a un secreto que NO crea Terraform (para no dejar la API key en el estado):
+  # se carga a mano con `az keyvault secret set --name anthropic-api-key`.
   app_settings = {
     ENVIRONMENT                           = var.environment
     DATABASE_URL                          = format(local.kv_ref, azurerm_key_vault_secret.database_url.name)
@@ -53,6 +55,9 @@ resource "azurerm_linux_web_app" "main" {
     APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.main.connection_string
     SIGNALR_ENABLED                       = tostring(var.enable_signalr)
     SEED_DEMO                             = tostring(var.seed_demo)
+    LLM_ENABLED                           = tostring(var.enable_llm)
+    LLM_MODEL                             = var.llm_model
+    ANTHROPIC_API_KEY                     = format(local.kv_ref, "anthropic-api-key")
     SEED_PASSWORD                         = format(local.kv_ref, azurerm_key_vault_secret.seed_password.name)
     SCM_DO_BUILD_DURING_DEPLOYMENT        = "true"
   }

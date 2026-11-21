@@ -188,6 +188,9 @@ export interface ChatItem {
 export interface ChatResponse {
   intent: string;
   confidence: number;
+  method?: "modelo" | "reglas" | "contexto" | "respaldo";
+  entities?: { cursos: string[]; docentes: string[]; periodo: string | null };
+  generated_by?: string | null;
   keywords: string[];
   reply: string;
   items: ChatItem[];

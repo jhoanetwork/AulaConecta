@@ -57,15 +57,34 @@ asignatura se reentrena con ellas) y ampliando los CSV de entrenamiento.
 - Menos consultas mal clasificadas en la asignatura equivocada.
 - Un solo punto de entrada (AulaBot) para saber “qué tengo pendiente”.
 
-## Ventajas y limitaciones
-**Ventajas:** sin costo de API, sin enviar datos a terceros, respuesta en milisegundos, explicable, funciona
-igual en local y en Azure.
+## AulaBot v2: entidades, contexto y capa generativa
+- **Entidades** (`app/ai/entities.py`): detecta el **curso** (por nombre, sinónimos como “cálculo”, “BD”, “ensayo” y
+  errores de digitación con `difflib`), el **período** (hoy, mañana, esta semana, próxima semana, días de la semana) y
+  el **docente** mencionado. Las respuestas se filtran con ellas: «¿tengo algo pendiente de cálculo?» solo muestra Matemáticas II.
+- **15 intenciones** con ~190 frases: se sumaron docentes, agenda, consejos de estudio, «sobre AulaBot», crear consulta y estado de mis consultas.
+- **Decisión en cascada:** modelo → si la confianza es baja, reglas de palabras clave → si hay curso/fecha y el turno anterior
+  fue de datos, se usa el **contexto** («¿y de programación?») → si no, se trata como duda académica.
+- **Capa generativa opcional (RAG con Claude, `app/ai/llm.py`):** solo para explicar conceptos. Se recuperan las 3 consultas
+  resueltas/anuncios más parecidos y se envían junto a la pregunta, **sin nombre ni datos de la cuenta**. Límite de 20 llamadas
+  por usuario por hora, máximo 500 tokens, y si falla o no hay API key, AulaBot sigue con el NLP local.
 
-**Limitaciones:** no “genera” texto como un LLM (responde con información existente); dataset pequeño, así que
+### Activar la capa generativa
+```powershell
+az keyvault secret set --vault-name <kv-aulaconecta-dev-xxxxx> --name anthropic-api-key --value "<tu API key>"
+az webapp restart -g <rg> -n <app>
+```
+Sin el secreto, AulaBot funciona igual pero sin explicaciones generadas. Se apaga con `enable_llm = false` en `dev.tfvars`.
+
+## Ventajas y limitaciones
+**Ventajas:** el núcleo (clasificación, entidades, recomendaciones) no tiene costo ni envía datos a terceros, responde en
+milisegundos y es explicable; la capa generativa agrega explicaciones naturales solo cuando hace falta.
+
+**Limitaciones:** sin API key no genera explicaciones nuevas; dataset pequeño, así que
 puede equivocarse con preguntas ambiguas; solo español; la urgencia es una estimación, no reemplaza el criterio del docente.
 
 ## Consideraciones éticas
-- **Privacidad:** el texto no sale de AulaConecta; las sugerencias solo usan información que el usuario ya
+- **Privacidad:** el texto solo sale de AulaConecta si la capa generativa está activa y se trata de una duda académica
+  (va a Anthropic sin datos de la cuenta, y la interfaz lo indica en cada respuesta generada); las sugerencias solo usan información que el usuario ya
   puede ver (las consultas privadas de otros nunca se recomiendan — hay prueba automática de esto).
 - **Minimización de datos:** de cada uso solo se guarda intención y confianza, nunca el mensaje.
 - **Transparencia:** se muestra la confianza, las palabras clave y un aviso de que la IA puede equivocarse.

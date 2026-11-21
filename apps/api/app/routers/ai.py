@@ -8,7 +8,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.ai import engine
+from app.ai import engine, entities, llm
+from app.config import get_settings
 from app.deps import DB, CurrentUser, TeacherUser, user_course_ids
 from app.models import (
     AIEvent,
@@ -42,6 +43,8 @@ class AssistIn(BaseModel):
 
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
+    # Intención del turno anterior, para entender preguntas de seguimiento («¿y de matemáticas?»).
+    context_intent: str | None = Field(default=None, max_length=30)
 
 
 class FeedbackIn(BaseModel):
@@ -166,32 +169,53 @@ def _item(title: str, subtitle: str, link: str) -> dict:
 
 
 BOGOTA = timezone(timedelta(hours=-5))
+DAYS_ES = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
 
 
 def _fmt(dt: datetime) -> str:
-    return as_utc(dt).astimezone(BOGOTA).strftime("%d/%m %H:%M")
+    local = as_utc(dt).astimezone(BOGOTA)
+    return f"{DAYS_ES[local.weekday()]} {local.strftime('%d/%m %H:%M')}"
 
 
-def _reply_entregas(db: Session, user: User) -> dict:
+def _scope(ent: entities.Entities) -> str:
+    parts = []
+    if ent.course_names:
+        parts.append("de " + " y ".join(ent.course_names))
+    if ent.period:
+        parts.append("para " + ent.period.label)
+    return (" " + " ".join(parts)) if parts else ""
+
+
+def _in_scope(ent: entities.Entities, course_id: int | None, when: datetime | None) -> bool:
+    if ent.course_ids and course_id not in ent.course_ids:
+        return False
+    return not (ent.period and when and not ent.period.contains(as_utc(when)))
+
+
+def _reply_entregas(db: Session, user: User, ent: entities.Entities) -> dict:
     ids = user_course_ids(db, user)
     now = datetime.now(UTC)
     rows = db.scalars(select(Assignment).where(Assignment.course_id.in_(ids)).order_by(Assignment.due_at)).all()
-    upcoming = [a for a in rows if as_utc(a.due_at) >= now][:5]
     done = {
         s.assignment_id
         for s in db.scalars(select(Submission).where(Submission.student_id == user.id))
         if s.status in (SubmissionStatus.entregada, SubmissionStatus.calificada)
     }
-    pending = [a for a in upcoming if a.id not in done]
+    pending = [
+        a for a in rows if as_utc(a.due_at) >= now and a.id not in done and _in_scope(ent, a.course_id, a.due_at)
+    ]
+    scope = _scope(ent)
     if not pending:
-        return {"reply": "¡Estás al día! No tienes entregas pendientes próximas. 🎉", "items": []}
+        return {"reply": f"No tienes entregas pendientes{scope}. ¡Vas al día! 🎉", "items": []}
+    first = pending[0]
     return {
-        "reply": f"Tienes {len(pending)} entrega(s) próximas. La más cercana es «{pending[0].title}».",
-        "items": [_item(a.title, f"{a.course.name} · vence {_fmt(a.due_at)}", "/") for a in pending],
+        "reply": f"Tienes {len(pending)} entrega(s) pendiente(s){scope}. La más cercana es «{first.title}» "
+        f"({first.course.name}), vence el {_fmt(first.due_at)}.",
+        "items": [_item(a.title, f"{a.course.name} · vence {_fmt(a.due_at)}", "/") for a in pending[:5]],
     }
 
 
-def _reply_tutorias(db: Session, user: User) -> dict:
+def _reply_tutorias(db: Session, user: User, ent: entities.Entities) -> dict:
     col = TutoringBooking.student_id if user.role == Role.estudiante else TutoringBooking.teacher_id
     now = datetime.now(UTC)
     rows = db.scalars(
@@ -202,36 +226,60 @@ def _reply_tutorias(db: Session, user: User) -> dict:
         )
         .order_by(TutoringBooking.starts_at)
     ).all()
-    rows = [b for b in rows if as_utc(b.ends_at) >= now]
+    rows = [
+        b
+        for b in rows
+        if as_utc(b.ends_at) >= now
+        and _in_scope(ent, b.course_id, b.starts_at)
+        and (not ent.teacher_ids or b.teacher_id in ent.teacher_ids)
+    ]
+    who = f" con {ent.teacher_names[0]}" if ent.teacher_names else ""
     if not rows:
-        return {
-            "reply": "No tienes tutorías próximas. Puedes reservar una eligiendo curso, fecha y horario.",
-            "items": [_item("Reservar tutoría", "Ver horarios disponibles", "/tutorias")],
-        }
+        reply = f"No tienes tutorías próximas{who}{_scope(ent)}."
+        if user.role == Role.estudiante:
+            reply += " Puedes reservar una: eliges curso, fecha y horario disponible del docente."
+        return {"reply": reply, "items": [_item("Reservar tutoría", "Ver horarios disponibles", "/tutorias")]}
+    b = rows[0]
     return {
-        "reply": f"Tienes {len(rows)} tutoría(s) próximas.",
+        "reply": f"Tienes {len(rows)} tutoría(s) próxima(s){who}{_scope(ent)}. La siguiente es de {b.course.name} "
+        f"el {_fmt(b.starts_at)} ({b.status.value}).",
         "items": [
-            _item(f"Tutoría de {b.course.name}", f"{_fmt(b.starts_at)} · {b.status.value}", "/tutorias")
-            for b in rows[:4]
+            _item(
+                f"Tutoría de {x.course.name}",
+                f"{_fmt(x.starts_at)} · {x.teacher.full_name} · {x.status.value}",
+                "/tutorias",
+            )
+            for x in rows[:4]
         ],
     }
 
 
-def _reply_anuncios(db: Session, user: User) -> dict:
+def _reply_anuncios(db: Session, user: User, ent: entities.Entities) -> dict:
     ids = user_course_ids(db, user)
-    rows = db.scalars(
-        select(Announcement)
-        .where(or_(Announcement.course_id.is_(None), Announcement.course_id.in_(ids)))
-        .order_by(Announcement.created_at.desc())
-        .limit(4)
-    ).all()
+    q = select(Announcement).where(or_(Announcement.course_id.is_(None), Announcement.course_id.in_(ids)))
+    if ent.course_ids:
+        q = q.where(Announcement.course_id.in_(ent.course_ids))
+    rows = db.scalars(q.order_by(Announcement.created_at.desc()).limit(10)).all()
+    if ent.period:
+        rows = [a for a in rows if a.event_at and ent.period.contains(as_utc(a.event_at))] or rows
+    rows = rows[:4]
+    if not rows:
+        return {"reply": f"No hay anuncios{_scope(ent)} por ahora.", "items": []}
     return {
-        "reply": "Estos son los anuncios más recientes de tu comunidad:",
-        "items": [_item(a.title, a.course.name if a.course else "Institucional", "/anuncios") for a in rows],
+        "reply": f"Estos son los anuncios más recientes{_scope(ent)}. El último: «{rows[0].title}».",
+        "items": [
+            _item(
+                a.title,
+                (a.course.name if a.course else "Institucional")
+                + (f" · evento {_fmt(a.event_at)}" if a.event_at else ""),
+                "/anuncios",
+            )
+            for a in rows
+        ],
     }
 
 
-def _reply_mensajes(db: Session, user: User) -> dict:
+def _reply_mensajes(db: Session, user: User, ent: entities.Entities) -> dict:
     unread = 0
     for m in db.scalars(select(ConversationMember).where(ConversationMember.user_id == user.id)):
         q = select(func.count(Message.id)).where(
@@ -241,45 +289,201 @@ def _reply_mensajes(db: Session, user: User) -> dict:
             q = q.where(Message.created_at > m.last_read_at)
         unread += db.scalar(q) or 0
     text = f"Tienes {unread} mensaje(s) sin leer." if unread else "No tienes mensajes sin leer."
+    if ent.teacher_names:
+        return {
+            "reply": f"{text} Para escribirle a {ent.teacher_names[0]}, abre Mensajería y busca su nombre (o usa +).",
+            "items": [_item(f"Escribir a {ent.teacher_names[0]}", "Mensajería", "/mensajeria")],
+        }
     return {
         "reply": f"{text} Desde Mensajería puedes escribirle a tus docentes o a tu grupo.",
         "items": [_item("Ir a Mensajería", "Conversaciones 1:1 y por curso", "/mensajeria")],
     }
 
 
-def _reply_progreso(db: Session, user: User) -> dict:
+def _reply_progreso(db: Session, user: User, ent: entities.Entities) -> dict:
     if user.role != Role.estudiante:
         return {
-            "reply": "El seguimiento por curso está en tu panel de inicio (rendimiento de tus cursos).",
+            "reply": "El rendimiento de tus cursos (entregas y participación) está en tu panel de inicio.",
             "items": [_item("Ver panel", "Entregas y participación", "/")],
         }
-    rows = db.execute(select(Course.name, Enrollment.progress).join(Course).where(Enrollment.user_id == user.id)).all()
+    q = select(Course.id, Course.name, Enrollment.progress).join(Course).where(Enrollment.user_id == user.id)
+    rows = [r for r in db.execute(q).all() if not ent.course_ids or r[0] in ent.course_ids]
     grades = [
         g
         for (g,) in db.execute(
             select(Submission.grade).where(Submission.student_id == user.id, Submission.grade.is_not(None))
         )
     ]
-    avg = f" Tu promedio actual es {sum(grades) / len(grades):.1f}." if grades else ""
-    return {"reply": f"Así vas en tus cursos.{avg}", "items": [_item(n, f"Progreso {p}%", "/cursos") for n, p in rows]}
+    avg = f" Tu promedio general es {sum(grades) / len(grades):.1f}." if grades else ""
+    if ent.course_ids and rows:
+        _, name, prog = rows[0]
+        msg = f"En {name} llevas {prog}% de avance.{avg}"
+        if prog < 50:
+            msg += " Vas por debajo de la mitad: una tutoría te puede ayudar a ponerte al día."
+    else:
+        low = [n for _, n, p in rows if p < 50]
+        msg = f"Así vas en tus cursos.{avg}" + (f" Ojo con {', '.join(low)}: vas por debajo del 50 %." if low else "")
+    return {"reply": msg, "items": [_item(n, f"Progreso {p}%", "/cursos") for _, n, p in rows]}
 
 
-def _reply_duda(db: Session, user: User, message: str) -> dict:
+def _reply_docentes(db: Session, user: User, ent: entities.Entities) -> dict:
+    courses = db.scalars(select(Course).where(Course.id.in_(user_course_ids(db, user))).order_by(Course.name)).all()
+    if ent.course_ids:
+        courses = [c for c in courses if c.id in ent.course_ids]
+    if not courses:
+        return {"reply": "No encontré ese curso entre los tuyos.", "items": []}
+    if len(courses) == 1:
+        c = courses[0]
+        reply = f"{c.name} lo dicta {c.teacher.full_name}. Puedes escribirle por Mensajería o pedirle una tutoría."
+    else:
+        reply = "Estos son tus docentes: " + "; ".join(f"{c.name}: {c.teacher.full_name}" for c in courses) + "."
+    return {"reply": reply, "items": [_item(c.teacher.full_name, c.name, "/mensajeria") for c in courses]}
+
+
+def _reply_horario(db: Session, user: User, ent: entities.Entities) -> dict:
+    if not ent.period:
+        ent.period = entities.extract_period("esta semana")
+    ent_items: list[tuple[datetime, dict]] = []
+    for part in (
+        _reply_tutorias(db, user, ent),
+        _reply_entregas(db, user, ent) if user.role == Role.estudiante else None,
+    ):
+        if part:
+            for it in part["items"]:
+                if it["title"] != "Reservar tutoría":
+                    ent_items.append((datetime.min, it))
+    ids = user_course_ids(db, user)
+    for a in db.scalars(
+        select(Announcement).where(
+            Announcement.event_at.is_not(None), or_(Announcement.course_id.is_(None), Announcement.course_id.in_(ids))
+        )
+    ):
+        if ent.period.contains(as_utc(a.event_at)):
+            ent_items.append((datetime.min, _item(a.title, f"Evento · {_fmt(a.event_at)}", "/anuncios")))
+    items = [it for _, it in ent_items]
+    if not items:
+        return {"reply": f"No tienes actividades programadas{_scope(ent)}. 🙌", "items": []}
+    return {"reply": f"Esto es lo que tienes{_scope(ent)} (tutorías, entregas y eventos):", "items": items[:6]}
+
+
+def _reply_mis_consultas(db: Session, user: User, ent: entities.Entities) -> dict:
+    if user.role == Role.estudiante:
+        q = select(Consultation).where(Consultation.student_id == user.id)
+    else:
+        q = select(Consultation).where(
+            Consultation.course_id.in_(user_course_ids(db, user)), Consultation.status != ConsultationStatus.resuelta
+        )
+    if ent.course_ids:
+        q = q.where(Consultation.course_id.in_(ent.course_ids))
+    rows = db.scalars(q.order_by(Consultation.updated_at.desc()).limit(6)).all()
+    if not rows:
+        return {
+            "reply": f"No tienes consultas{_scope(ent)}.",
+            "items": [_item("Crear consulta", "Consultas académicas", "/consultas?nueva=1")],
+        }
+    abiertas = [c for c in rows if c.status != ConsultationStatus.resuelta]
+    con_resp = [c for c in rows if c.replies]
+    if user.role == Role.estudiante:
+        reply = f"Tienes {len(abiertas)} consulta(s) abierta(s){_scope(ent)}; {len(con_resp)} ya tiene(n) respuesta del docente."
+    else:
+        urgentes = sum(1 for c in rows if c.ai_urgency == "alta")
+        reply = f"Tienes {len(rows)} consulta(s) por atender{_scope(ent)}, {urgentes} con urgencia alta según la IA."
+    return {
+        "reply": reply,
+        "items": [
+            _item(
+                c.title,
+                f"{c.course.name} · {c.status.value.replace('_', ' ')} · {len(c.replies)} resp.",
+                f"/consultas?id={c.id}",
+            )
+            for c in rows
+        ],
+    }
+
+
+def _reply_crear_consulta(db: Session, user: User, ent: entities.Entities) -> dict:
+    curso = f" de {ent.course_names[0]}" if ent.course_names else ""
+    return {
+        "reply": f"¡Claro! Crea una consulta{curso}: escribe tu duda y yo te sugiero la asignatura, estimo la urgencia "
+        "y te muestro si ya fue respondida. Tu docente recibe una notificación.",
+        "items": [_item("Crear consulta", "Consultas académicas", "/consultas?nueva=1")],
+    }
+
+
+STUDY_TIPS = (
+    "Algunas estrategias que funcionan: 1) Técnica Pomodoro: 25 min de estudio y 5 de descanso. "
+    "2) Practica con ejercicios, no solo releas. 3) Explícale el tema a alguien (o a mí 😉). "
+    "4) Divide las entregas grandes en pasos con fecha. 5) Si algo no te queda claro, pide una tutoría a tiempo."
+)
+
+STATIC_REPLIES = {
+    "saludo": "¡Hola! Soy AulaBot 🤖. Puedo decirte tus entregas, tutorías, anuncios, docentes y agenda, o ayudarte con una duda académica.",
+    "ayuda": (
+        "Puedo ayudarte con: 📅 entregas (ej. «¿qué tengo para mañana?»), 🗓️ tu agenda, 🎓 tutorías, 📢 anuncios, "
+        "👩‍🏫 tus docentes, 💬 mensajes, 📈 tu progreso y ❓ dudas académicas."
+    ),
+    "despedida": "¡Con gusto! Aquí estaré si necesitas algo más. 👋",
+    "estudio": STUDY_TIPS,
+    "sobre_bot": (
+        "Soy el asistente con IA de AulaConecta. Entiendo tu mensaje con un modelo de lenguaje propio (TF-IDF + "
+        "regresión logística) que corre dentro de la plataforma y consulto solo información que tú ya puedes ver. "
+        "Para explicar conceptos puedo apoyarme en un modelo generativo. No guardo el texto de tus mensajes. "
+        "Puedo equivocarme: confirma lo importante con tu docente."
+    ),
+}
+SUGGESTIONS = [
+    "¿Qué tengo para esta semana?",
+    "¿Quiénes son mis profesores?",
+    "¿Cómo voy en mis cursos?",
+    "Explícame la regla de la cadena",
+]
+
+DATA_INTENTS = {"entregas", "tutorias", "anuncios", "mensajes", "progreso", "docentes", "horario", "mis_consultas"}
+
+# Reglas de respaldo cuando el modelo duda: palabras inequívocas -> intención.
+KEYWORD_RULES = [
+    ({"consulta", "consultas", "respondieron", "contesto"}, "mis_consultas"),
+    ({"profe", "profesor", "profesora", "docente", "docentes", "dicta", "profesores"}, "docentes"),
+    ({"entregar", "entrega", "entregas", "pendiente", "pendientes", "vence", "tarea", "tareas", "taller"}, "entregas"),
+    ({"tutoria", "tutorias", "asesoria", "refuerzo"}, "tutorias"),
+    ({"anuncio", "anuncios", "aviso", "avisos", "evento", "eventos", "novedad"}, "anuncios"),
+    ({"nota", "notas", "promedio", "progreso", "voy", "rendimiento"}, "progreso"),
+    ({"horario", "agenda", "calendario", "programado"}, "horario"),
+    ({"mensaje", "mensajes", "chat", "escribirle"}, "mensajes"),
+]
+
+
+def _rule_intent(message: str) -> str | None:
+    words = set(engine.normalize(message).split())
+    for keys, intent in KEYWORD_RULES:
+        if words & keys:
+            return intent
+    return None
+
+
+def _reply_duda(db: Session, user: User, message: str, ent: entities.Entities) -> dict:
     similar = _similar(db, user, message)
+    sources = [_item(s["title"], f"{s['subtitle']} · similitud {round(s['score'] * 100)}%", s["link"]) for s in similar]
+    generated = llm.explain(message, similar, user.id)
+    if generated:
+        _log(db, user, "llm", generated.model, None)
+        return {
+            "reply": generated.text,
+            "items": sources,
+            "generated_by": "Claude (Anthropic)",
+        }
     if similar:
         best = similar[0]
         return {
             "reply": f"Encontré algo parecido que ya fue respondido: «{best['title']}». {best['answer']}",
-            "items": [
-                _item(s["title"], f"{s['subtitle']} · similitud {round(s['score'] * 100)}%", s["link"]) for s in similar
-            ],
+            "items": sources,
         }
     info = classify_consultation(db, user, message) if user.role == Role.estudiante else None
     reply = "No encontré una respuesta previa para eso."
     if info:
         reply += (
-            f" Parece una duda de {info['course']['name']} "
-            f"(urgencia {info['urgency']['label']}). Te ayudo a enviarla como consulta a tu docente."
+            f" Parece una duda de {info['course']['name']} (urgencia {info['urgency']['label']}). "
+            "Te ayudo a enviarla como consulta a tu docente."
         )
     return {
         "reply": reply,
@@ -287,35 +491,53 @@ def _reply_duda(db: Session, user: User, message: str) -> dict:
     }
 
 
-STATIC_REPLIES = {
-    "saludo": "¡Hola! Soy AulaBot 🤖. Puedo decirte tus entregas, tutorías y anuncios, o buscar si tu duda ya fue respondida.",
-    "ayuda": (
-        "Puedo ayudarte con: 📅 entregas pendientes, 🎓 tutorías, 📢 anuncios, 💬 mensajes, 📈 tu progreso "
-        "y ❓ dudas académicas (busco respuestas ya dadas por tus docentes)."
-    ),
-    "despedida": "¡Con gusto! Aquí estaré si necesitas algo más. 👋",
-}
-SUGGESTIONS = ["¿Qué entregas tengo?", "¿Cuándo es mi tutoría?", "¿Hay anuncios nuevos?", "¿Cómo voy en mis cursos?"]
+def _entities_for(db: Session, user: User, message: str) -> entities.Entities:
+    courses = db.scalars(select(Course).where(Course.id.in_(user_course_ids(db, user)))).all()
+    teachers = {c.teacher_id: c.teacher.full_name for c in courses}
+    return entities.extract(message, [(c.id, c.name) for c in courses], list(teachers.items()))
 
 
 @router.post("/chat")
 def chat(data: ChatIn, user: CurrentUser, db: DB) -> dict:
     pred = engine.intent_model().predict(data.message)
-    intent = pred.label if pred.confidence >= LOW_CONFIDENCE else "duda_academica"
+    ent = _entities_for(db, user, data.message)
+    intent, how = pred.label, "modelo"
+
+    if pred.confidence < LOW_CONFIDENCE:
+        rule = _rule_intent(data.message)
+        if rule:
+            intent, how = rule, "reglas"
+        elif data.context_intent in DATA_INTENTS and (ent.course_ids or ent.period or ent.teacher_ids):
+            # Seguimiento: «¿y de matemáticas?» después de preguntar por entregas.
+            intent, how = data.context_intent, "contexto"
+        else:
+            intent, how = "duda_academica", "respaldo"
+
     handlers = {
-        "entregas": lambda: _reply_entregas(db, user),
-        "tutorias": lambda: _reply_tutorias(db, user),
-        "anuncios": lambda: _reply_anuncios(db, user),
-        "mensajes": lambda: _reply_mensajes(db, user),
-        "progreso": lambda: _reply_progreso(db, user),
-        "duda_academica": lambda: _reply_duda(db, user, data.message),
+        "entregas": _reply_entregas,
+        "tutorias": _reply_tutorias,
+        "anuncios": _reply_anuncios,
+        "mensajes": _reply_mensajes,
+        "progreso": _reply_progreso,
+        "docentes": _reply_docentes,
+        "horario": _reply_horario,
+        "crear_consulta": _reply_crear_consulta,
+        "mis_consultas": _reply_mis_consultas,
     }
-    body = handlers[intent]() if intent in handlers else {"reply": STATIC_REPLIES[intent], "items": []}
+    if intent == "duda_academica":
+        body = _reply_duda(db, user, data.message, ent)
+    elif intent in handlers:
+        body = handlers[intent](db, user, ent)
+    else:
+        body = {"reply": STATIC_REPLIES[intent], "items": []}
     _log(db, user, "chat", intent, pred.confidence)
     return {
         "intent": intent,
         "confidence": pred.confidence,
+        "method": how,
         "keywords": pred.keywords,
+        "entities": ent.as_dict(),
+        "generated_by": None,
         **body,
         "suggestions": SUGGESTIONS,
     }
@@ -340,8 +562,12 @@ def _model_card(m: engine.TextClassifier) -> dict:
 @router.get("/model")
 def model_info(user: CurrentUser, db: DB) -> dict:
     return {
-        "algoritmo": "TF-IDF (palabras 1-2 + caracteres 3-5) + Regresión logística; similitud coseno para recomendaciones",
-        "datos_externos": False,
+        "algoritmo": "TF-IDF (palabras 1-2 + caracteres 3-5) + Regresión logística; similitud coseno para recomendaciones; extracción de entidades (curso, fecha, docente)",
+        "datos_externos": llm.is_enabled(),
+        "generativo": {
+            "habilitado": llm.is_enabled(),
+            "modelo": get_settings().llm_model if llm.is_enabled() else None,
+        },
         "modelos": [
             _model_card(_course_model_for(db)),
             _model_card(engine.urgency_model()),
@@ -381,6 +607,7 @@ def insights(user: TeacherUser, db: DB) -> dict:
         "asistencias_consulta": assists,
         "dudas_resueltas_por_sugerencia": resolved_by_ai,
         "tasa_autoservicio": round(resolved_by_ai / assists, 3) if assists else None,
+        "respuestas_generativas": events.get("llm", 0),
         "respuestas_utiles": events.get("respuesta_util", 0),
         "respuestas_no_utiles": events.get("respuesta_no_util", 0),
         "urgencia_consultas": urgency,

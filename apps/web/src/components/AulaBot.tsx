@@ -23,6 +23,12 @@ const INTENT_LABEL: Record<string, string> = {
   progreso: "Progreso",
   duda_academica: "Duda académica",
   despedida: "Despedida",
+  docentes: "Docentes",
+  horario: "Agenda",
+  estudio: "Estudio",
+  sobre_bot: "Sobre AulaBot",
+  crear_consulta: "Crear consulta",
+  mis_consultas: "Mis consultas",
 };
 
 export default function AulaBot() {
@@ -40,7 +46,7 @@ export default function AulaBot() {
         keywords: [],
         reply: "",
         items: [],
-        suggestions: ["¿Qué entregas tengo?", "¿Cuándo es mi tutoría?", "¿Hay anuncios nuevos?", "¿Cómo voy en mis cursos?"],
+        suggestions: ["¿Qué tengo para esta semana?", "¿Quiénes son mis profesores?", "¿Cómo voy en mis cursos?", "Explícame la regla de la cadena"],
       },
     },
   ]);
@@ -55,7 +61,8 @@ export default function AulaBot() {
     setText("");
     setBusy(true);
     try {
-      const data = await api.post<ChatResponse>("/ai/chat", { message });
+      const previous = [...turns].reverse().find((t) => t.from === "bot" && t.data)?.data?.intent;
+      const data = await api.post<ChatResponse>("/ai/chat", { message, context_intent: previous });
       setTurns((t) => [...t, { from: "bot", text: data.reply, data }]);
     } catch {
       setTurns((t) => [...t, { from: "bot", text: "Tuve un problema para responder. Intenta de nuevo en un momento." }]);
@@ -117,6 +124,20 @@ export default function AulaBot() {
                 ) : (
                   <div className="max-w-[92%] space-y-2">
                     <p className="whitespace-pre-wrap rounded-2xl rounded-bl-md bg-white px-4 py-2.5 text-sm text-slate-800 shadow-card">{t.text}</p>
+                    {t.data?.generated_by && (
+                      <p className="flex items-center gap-1 text-[11px] text-violet-600">
+                        <Sparkles className="h-3 w-3" /> Explicación generada por {t.data.generated_by} con información de la plataforma
+                      </p>
+                    )}
+                    {!!(t.data?.entities && (t.data.entities.cursos.length || t.data.entities.docentes.length || t.data.entities.periodo)) && (
+                      <div className="flex flex-wrap gap-1">
+                        {[...t.data.entities.cursos, ...t.data.entities.docentes, ...(t.data.entities.periodo ? [t.data.entities.periodo] : [])].map((e) => (
+                          <span key={e} className="rounded-full bg-mint-50 px-2 py-0.5 text-[10px] font-semibold text-mint-700">
+                            {e}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {!!t.data?.items.length && (
                       <ul className="space-y-1.5">
                         {t.data.items.map((it, j) => (
