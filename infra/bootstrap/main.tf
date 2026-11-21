@@ -119,10 +119,10 @@ resource "azurerm_user_assigned_identity" "github" {
 locals {
   federated_subjects = merge(
     {
-      "rama-main"    = "repo:${var.github_repository}:ref:refs/heads/main"
-      "pull-request" = "repo:${var.github_repository}:pull_request"
+      "rama-main"    = "repo:${var.github_oidc_subject_repo}:ref:refs/heads/main"
+      "pull-request" = "repo:${var.github_oidc_subject_repo}:pull_request"
     },
-    { for env in var.github_environments : "environment-${env}" => "repo:${var.github_repository}:environment:${env}" }
+    { for env in var.github_environments : "environment-${env}" => "repo:${var.github_oidc_subject_repo}:environment:${env}" }
   )
 }
 

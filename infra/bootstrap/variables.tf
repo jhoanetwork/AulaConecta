@@ -24,6 +24,16 @@ variable "github_repository" {
   default     = "jhoanetwork/AulaConecta"
 }
 
+variable "github_oidc_subject_repo" {
+  description = <<-EOT
+    Cómo aparece el repo en el "sub" del token OIDC de GitHub. Los repos nuevos usan el formato
+    inmutable owner@<id>/repo@<id>. Obtén los IDs con:
+      gh api repos/<owner>/<repo> --jq '"\(.owner.login)@\(.owner.id)/\(.name)@\(.id)"'
+  EOT
+  type        = string
+  default     = "jhoanetwork@151594483/AulaConecta@1466870859"
+}
+
 variable "github_environments" {
   description = "Environments de GitHub que pueden desplegar (deben existir en Settings > Environments)."
   type        = list(string)
