@@ -4,16 +4,33 @@ updates:
     directory: /apps/api
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    groups:
+      python-menores:
+        update-types: [minor, patch]
+
   - package-ecosystem: npm
     directory: /apps/web
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
     groups:
-      dev-dependencies:
-        dependency-type: development
+      npm-menores:
+        update-types: [minor, patch]
+    ignore:
+      # Saltos mayores (React 19, React Router 7, Vite 7, Tailwind 4, ESLint 10) requieren migración manual.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: terraform
     directory: /infra
     schedule: { interval: weekly }
+    ignore:
+      # azurerm 5.x trae cambios incompatibles; se migra a mano.
+      - dependency-name: "hashicorp/azurerm"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ["*"]
