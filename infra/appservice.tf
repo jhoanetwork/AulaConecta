@@ -92,7 +92,7 @@ resource "azurerm_monitor_diagnostic_setting" "webapp" {
     category = "AppServiceConsoleLogs"
   }
 
-  metric {
+  enabled_metric {
     category = "AllMetrics"
   }
 }

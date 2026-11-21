@@ -28,7 +28,9 @@ provider "azurerm" {
       recover_soft_deleted_key_vaults = true
     }
     resource_group {
-      prevent_deletion_if_contains_resources = true
+      # Application Insights crea por su cuenta un action group de "Smart Detection" que Terraform no
+      # gestiona; con true, el RG no se podría reemplazar/borrar. Es un entorno académico.
+      prevent_deletion_if_contains_resources = false
     }
   }
 }
