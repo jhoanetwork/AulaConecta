@@ -1,18 +1,139 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, Clock, Download, Image, MessageCircle, MessageSquare, Plus, Search, UserRound, X } from "lucide-react";
+import { Bot, CircleCheck, Clock, Download, Flame, Image, Lightbulb, MessageCircle, MessageSquare, Plus, Search, Sparkles, UserRound, X } from "lucide-react";
 import { Avatar, Badge, Button, Card, CourseIcon, Empty, PageHeader, Spinner, StatCard, inputCls } from "../components/ui";
 import { api, fileUrl } from "../lib/api";
 import { isTeacher, useUser } from "../lib/auth";
 import { fmtSize, fmtTime, isToday, relative } from "../lib/format";
-import type { Attachment, Consultation, ConsultationStatus, Course } from "../lib/types";
+import type { AssistResult, Attachment, Consultation, ConsultationStatus, Course } from "../lib/types";
 
 const statusUi: Record<ConsultationStatus, { label: string; tone: "amber" | "green" | "sky"; icon: React.ReactNode }> = {
   en_revision: { label: "En revisión", tone: "amber", icon: <Clock className="h-3 w-3" /> },
   resuelta: { label: "Resuelta", tone: "green", icon: <CircleCheck className="h-3 w-3" /> },
   abierta: { label: "Abierta", tone: "sky", icon: <span className="h-2.5 w-2.5 rounded-full border-2 border-current" /> },
 };
+
+const urgencyUi = {
+  alta: { label: "Urgencia alta", cls: "bg-rose-50 text-rose-700" },
+  media: { label: "Urgencia media", cls: "bg-amber-50 text-amber-700" },
+  baja: { label: "Urgencia baja", cls: "bg-slate-100 text-slate-600" },
+} as const;
+
+export function UrgencyBadge({ level, confidence }: { level: "alta" | "media" | "baja"; confidence?: number | null }) {
+  const u = urgencyUi[level];
+  return (
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold ${u.cls}`} title="Estimado por la IA de AulaConecta">
+      {level === "alta" ? <Flame className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
+      {u.label}
+      {confidence != null && <span className="font-normal opacity-70">· {Math.round(confidence * 100)}%</span>}
+    </span>
+  );
+}
+
+/** Panel del componente de IA mientras el estudiante redacta su duda. */
+function AssistPanel({
+  text,
+  courseId,
+  onApplyCourse,
+  onResolved,
+}: {
+  text: string;
+  courseId: string;
+  onApplyCourse: (id: number) => void;
+  onResolved: () => void;
+}) {
+  const [result, setResult] = useState<AssistResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [applied, setApplied] = useState(false);
+
+  useEffect(() => {
+    if (text.trim().length < 12) {
+      setResult(null);
+      return;
+    }
+    setLoading(true);
+    const timer = setTimeout(() => {
+      api
+        .post<AssistResult>("/ai/consultation-assist", { text })
+        .then(setResult)
+        .catch(() => setResult(null))
+        .finally(() => setLoading(false));
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  // Si el estudiante aún no eligió curso, aplicamos la sugerencia automáticamente (puede cambiarla).
+  useEffect(() => {
+    if (!applied && !courseId && result?.course?.id && result.course.confidence >= 0.4) {
+      onApplyCourse(result.course.id);
+      setApplied(true);
+    }
+  }, [result, courseId, applied, onApplyCourse]);
+
+  if (!result?.ready && !loading) {
+    return (
+      <p className="flex items-center gap-2 rounded-xl bg-brand-50/60 px-4 py-3 text-sm text-brand-700">
+        <Bot className="h-4 w-4" /> Escribe tu duda y AulaBot sugerirá la asignatura, estimará la urgencia y buscará respuestas ya dadas.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-3 rounded-2xl border border-brand-100 bg-gradient-to-br from-brand-50 to-violet-50 p-4" aria-live="polite">
+      <p className="flex items-center gap-2 text-sm font-bold text-brand-700">
+        <Sparkles className="h-4 w-4" /> AulaBot analizó tu duda {loading && <span className="font-normal text-slate-500">· analizando…</span>}
+      </p>
+      {result?.course && result.urgency && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="rounded-lg bg-white px-2 py-1 shadow-card">
+            Asignatura sugerida: <strong>{result.course.name}</strong> ({Math.round(result.course.confidence * 100)}%)
+          </span>
+          {result.course.id && String(result.course.id) !== courseId && (
+            <button type="button" className="text-xs font-semibold text-brand-600 underline" onClick={() => onApplyCourse(result.course!.id!)}>
+              Usar esta asignatura
+            </button>
+          )}
+          <UrgencyBadge level={result.urgency.label} confidence={result.urgency.confidence} />
+          {result.course.keywords.length > 0 && (
+            <span className="text-xs text-slate-500">Palabras clave: {result.course.keywords.join(", ")}</span>
+          )}
+          {result.urgency.signals.length > 0 && (
+            <span className="text-xs text-slate-500">Señales de plazo: {result.urgency.signals.join(", ")}</span>
+          )}
+        </div>
+      )}
+      {!!result?.similar?.length && (
+        <div>
+          <p className="mb-2 flex items-center gap-1 text-sm font-semibold text-slate-700">
+            <Lightbulb className="h-4 w-4 text-amber-500" /> ¿Tu duda ya fue respondida?
+          </p>
+          <ul className="space-y-2">
+            {result.similar.map((s) => (
+              <li key={`${s.kind}-${s.id}`} className="rounded-xl bg-white p-3 shadow-card">
+                <p className="flex justify-between gap-2 text-sm font-semibold text-slate-800">
+                  {s.title}
+                  <span className="shrink-0 text-xs font-normal text-slate-400">similitud {Math.round(s.score * 100)}%</span>
+                </p>
+                <p className="text-xs text-slate-500">{s.kind === "consulta" ? "Consulta resuelta" : "Anuncio"} · {s.subtitle}</p>
+                <p className="mt-1 line-clamp-3 text-sm text-slate-600">{s.answer}</p>
+                <button
+                  type="button"
+                  className="mt-2 text-xs font-semibold text-mint-700"
+                  onClick={() => {
+                    api.post("/ai/feedback", { kind: "sugerencia_util", label: s.kind }).catch(() => undefined);
+                    onResolved();
+                  }}
+                >
+                  ✓ ¡Esto resolvió mi duda!
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const when = (iso: string) => (isToday(iso) ? `Hoy ${fmtTime(iso)}` : relative(iso));
 
@@ -60,6 +181,12 @@ function NewConsultation({ onDone }: { onDone: (id?: number) => void }) {
           <input className={inputCls} required minLength={5} placeholder="Escribe tu pregunta en una línea" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
         </div>
         <textarea className={`${inputCls} min-h-28`} required minLength={5} placeholder="Describe tu duda con detalle" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />
+        <AssistPanel
+          text={`${form.title} ${form.body}`}
+          courseId={form.course_id}
+          onApplyCourse={(id) => setForm((f) => ({ ...f, course_id: String(id) }))}
+          onResolved={() => onDone()}
+        />
         <div className="flex flex-wrap items-center gap-6 text-sm">
           <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           <label className="flex items-center gap-2">
@@ -108,6 +235,7 @@ function Detail({ id }: { id: number }) {
           <Badge tone={statusUi[c.status].tone} icon={statusUi[c.status].icon}>
             {statusUi[c.status].label}
           </Badge>
+          {c.ai_urgency && <UrgencyBadge level={c.ai_urgency} confidence={c.ai_urgency_confidence} />}
           {canClose && (
             <button className="ml-auto text-sm font-semibold text-mint-700" onClick={() => setStatus.mutate("resuelta")}>
               Marcar como resuelta
@@ -185,14 +313,17 @@ export default function Consultations() {
   const [scope, setScope] = useState<"mias" | "comunidad">(params.get("scope") === "comunidad" ? "comunidad" : "mias");
   const [courseId, setCourseId] = useState(params.get("curso") ?? "");
   const [q, setQ] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(params.get("nueva") === "1");
   const selectedId = Number(params.get("id")) || undefined;
 
   const courses = useQuery({ queryKey: ["courses"], queryFn: () => api.get<Course[]>("/courses") });
   const summary = useQuery({ queryKey: ["consultations", "summary"], queryFn: () => api.get<{ todas: number; abiertas: number; resueltas: number }>("/consultations/summary") });
   const qs = new URLSearchParams({ scope, ...(courseId && { course_id: courseId }), ...(q && { q }) });
   const list = useQuery({ queryKey: ["consultations", scope, courseId, q], queryFn: () => api.get<Consultation[]>(`/consultations?${qs}`) });
-  const active = selectedId ?? list.data?.[0]?.id;
+  // Docentes: la IA prioriza la bandeja (abiertas con urgencia alta primero).
+  const rank = (c: Consultation) => (c.status === "resuelta" ? 3 : { alta: 0, media: 1, baja: 2 }[c.ai_urgency ?? "media"]);
+  const items = isTeacher(user) ? [...(list.data ?? [])].sort((a, b) => rank(a) - rank(b)) : list.data;
+  const active = selectedId ?? items?.[0]?.id;
 
   return (
     <>
@@ -247,7 +378,7 @@ export default function Consultations() {
       <div className="mt-4 grid gap-4 lg:grid-cols-[380px_1fr]">
         <ul className="space-y-3">
           {list.isLoading && <Spinner />}
-          {list.data?.map((c) => (
+          {items?.map((c) => (
             <li key={c.id}>
               <button
                 onClick={() => setParams({ id: String(c.id) })}
@@ -268,8 +399,11 @@ export default function Consultations() {
                   </span>
                   {relative(c.created_at)}
                 </p>
-                <p className="mt-1 flex items-center gap-1 text-sm text-slate-500">
-                  <MessageSquare className="h-4 w-4" /> {c.reply_count} respuestas
+                <p className="mt-1 flex items-center justify-between gap-1 text-sm text-slate-500">
+                  <span className="flex items-center gap-1">
+                    <MessageSquare className="h-4 w-4" /> {c.reply_count} respuestas
+                  </span>
+                  {c.ai_urgency && c.status !== "resuelta" && <UrgencyBadge level={c.ai_urgency} />}
                 </p>
               </button>
             </li>
