@@ -23,4 +23,10 @@ resource "random_string" "suffix" {
   length  = 5
   upper   = false
   special = false
+
+  # Si cambia la región se generan nombres nuevos: Key Vault queda en soft-delete 7 días y
+  # reservaría el nombre anterior.
+  keepers = {
+    location = var.location
+  }
 }
