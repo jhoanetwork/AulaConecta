@@ -51,20 +51,13 @@ gh api -X PUT repos/jhoanetwork/AulaConecta/environments/dev
 ```
 Opcional: en *Settings → Environments → dev* agrega revisores obligatorios para aprobar cada despliegue.
 
-## 5. Formatear y subir
-Este repo se armó sin poder ejecutar `terraform fmt`; córrelo una vez y sube el resultado si cambia algo:
-```bash
-terraform -chdir=infra fmt -recursive
-git commit -am "style: terraform fmt" && git push
-```
-
-## 6. Desplegar
+## 5. Desplegar
 1. Fusiona el PR a `main`.
 2. **Infraestructura (Terraform)** crea los recursos (unos 10–15 minutos; PostgreSQL es el más lento).
 3. Al terminar, **Aplicación (API + Web)** se dispara solo, despliega la app y prueba `/api/health`.
 4. La URL queda en el resumen del workflow (`https://app-aulaconecta-dev-...azurewebsites.net`).
 
-## 7. Usuarios de demostración
+## 6. Usuarios de demostración
 Con `seed_demo = true` la app crea usuarios de prueba la primera vez que arranca:
 
 | Rol | Correo |
