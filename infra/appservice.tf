@@ -55,7 +55,6 @@ resource "azurerm_linux_web_app" "main" {
     SEED_DEMO                             = tostring(var.seed_demo)
     SEED_PASSWORD                         = format(local.kv_ref, azurerm_key_vault_secret.seed_password.name)
     SCM_DO_BUILD_DURING_DEPLOYMENT        = "true"
-    WEBSITE_HTTPLOGGING_RETENTION_DAYS    = "7"
   }
 
   logs {
