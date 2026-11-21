@@ -64,7 +64,7 @@ jobs:
 
   deploy:
     name: Desplegar en Azure (dev)
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AZURE_CLIENT_ID != ''
     needs: [api, web]
     runs-on: ubuntu-latest
     environment: dev

@@ -9,11 +9,14 @@ on:
     - cron: "23 6 * * 1"
 
 permissions:
+  actions: read
   contents: read
   security-events: write
 
 jobs:
   analyze:
+    # En repos privados el escaneo de código requiere GitHub Advanced Security; se activa al volver público el repo.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

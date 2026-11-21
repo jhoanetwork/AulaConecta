@@ -63,7 +63,8 @@ jobs:
 
   plan:
     name: Plan (PR)
-    if: github.event_name == 'pull_request'
+    # Se omite hasta que existan las variables del bootstrap (docs/despliegue.md).
+    if: github.event_name == 'pull_request' && vars.AZURE_CLIENT_ID != ''
     needs: validate
     runs-on: ubuntu-latest
     permissions:
@@ -100,7 +101,7 @@ jobs:
 
   apply:
     name: Apply (dev)
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AZURE_CLIENT_ID != ''
     needs: validate
     runs-on: ubuntu-latest
     environment: dev
