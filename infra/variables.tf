@@ -87,6 +87,18 @@ variable "enable_signalr" {
   default     = false
 }
 
+variable "enable_llm" {
+  description = "Habilita la capa generativa de AulaBot (Claude). La API key se guarda a mano en Key Vault como 'anthropic-api-key'."
+  type        = bool
+  default     = true
+}
+
+variable "llm_model" {
+  description = "Modelo de Anthropic para las explicaciones de AulaBot."
+  type        = string
+  default     = "claude-haiku-5-5"
+}
+
 variable "enable_budget" {
   description = "Crea un presupuesto mensual con alertas."
   type        = bool

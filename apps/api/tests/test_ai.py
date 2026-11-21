@@ -73,7 +73,7 @@ def test_insights_only_for_staff(valentina, ana):
     data = ana.get("/api/ai/insights").json()
     assert data["conversaciones_aulabot"] >= 1
     assert data["dudas_resueltas_por_sugerencia"] >= 1
-    assert ana.get("/api/ai/model").json()["datos_externos"] is False
+    assert ana.get("/api/ai/model").json()["datos_externos"] is False  # sin API key en pruebas
 
 
 def test_urgent_consultation_notifies_teacher(valentina, ana):

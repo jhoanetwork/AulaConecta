@@ -2,14 +2,24 @@ texto,intencion
 hola,saludo
 buenos días,saludo
 buenas tardes aulabot,saludo
+buenas noches,saludo
 hola qué tal,saludo
 hey cómo estás,saludo
+qué más,saludo
+holi,saludo
+hola aulabot cómo vas,saludo
+saludos,saludo
 qué puedes hacer,ayuda
 cómo me ayudas,ayuda
 para qué sirves,ayuda
 qué sabes hacer,ayuda
 ayuda por favor,ayuda
 no sé cómo usar la plataforma,ayuda
+qué opciones tengo,ayuda
+cómo funciona aulaconecta,ayuda
+estoy perdido en la plataforma,ayuda
+necesito ayuda con la plataforma,ayuda
+en qué me puedes colaborar,ayuda
 cuándo tengo que entregar,entregas
 qué tareas tengo pendientes,entregas
 cuál es la fecha de entrega del proyecto,entregas
@@ -18,6 +28,19 @@ qué trabajos me faltan,entregas
 cuándo vence el taller,entregas
 cuándo es la próxima entrega,entregas
 qué debo entregar mañana,entregas
+qué tengo para mañana,entregas
+tengo algo pendiente,entregas
+tengo algo pendiente de matemáticas,entregas
+cuándo entrego el ensayo,entregas
+para cuándo es el proyecto web,entregas
+qué me falta por entregar,entregas
+cuántas tareas tengo,entregas
+hasta cuándo puedo subir el trabajo,entregas
+qué actividades tengo esta semana,entregas
+cuál es la fecha límite,entregas
+tengo deberes,entregas
+qué tareas vencen hoy,entregas
+se me pasó alguna entrega,entregas
 cuándo es mi tutoría,tutorias
 quiero agendar una tutoría,tutorias
 cómo reservo una tutoría con el profesor,tutorias
@@ -26,6 +49,12 @@ necesito una asesoría con la profe,tutorias
 a qué hora es la tutoría de hoy,tutorias
 puedo pedir una sesión de refuerzo,tutorias
 quiero cambiar el horario de mi tutoría,tutorias
+quiero reservar tutoría con carlos el lunes,tutorias
+me aceptaron la tutoría,tutorias
+hay horarios disponibles para asesoría,tutorias
+necesito refuerzo en matemáticas,tutorias
+quiero una cita con el docente,tutorias
+mis asesorías,tutorias
 hay anuncios nuevos,anuncios
 qué avisos publicaron los profesores,anuncios
 hay alguna novedad,anuncios
@@ -34,16 +63,79 @@ cambiaron alguna fecha,anuncios
 qué hay de nuevo en mis cursos,anuncios
 publicaron algo importante,anuncios
 cuándo es la semana de innovación,anuncios
+qué eventos hay esta semana,anuncios
+hay algo nuevo en el curso de matemáticas,anuncios
+qué dijo el profe en los avisos,anuncios
+últimas noticias,anuncios
+hay comunicados de la universidad,anuncios
+cuándo cierran inscripciones,anuncios
 tengo mensajes sin leer,mensajes
 quiero escribirle al profesor,mensajes
 cómo hablo con mi docente,mensajes
 me respondieron el mensaje,mensajes
 cómo envío un mensaje al grupo,mensajes
+cuántos mensajes tengo,mensajes
+necesito hablar con la profe ana,mensajes
+me escribió alguien,mensajes
+quiero chatear con mis compañeros,mensajes
+tengo chats pendientes,mensajes
 cómo va mi promedio,progreso
 cuál es mi nota,progreso
 cómo voy en los cursos,progreso
 qué porcentaje llevo del curso,progreso
 cuál es mi rendimiento,progreso
+mi nota en programación web,progreso
+voy perdiendo alguna materia,progreso
+cuánto llevo de avance en matemáticas,progreso
+cómo están mis calificaciones,progreso
+qué tal voy este semestre,progreso
+quién es mi profe de bases de datos,docentes
+quién dicta matemáticas,docentes
+quiénes son mis profesores,docentes
+cómo se llama el docente de programación,docentes
+qué profesor tengo en comunicación escrita,docentes
+quién es el tutor de mi curso,docentes
+quién me da clase,docentes
+nombre del profesor de sql,docentes
+qué docente está a cargo del curso,docentes
+quién califica el ensayo,docentes
+a qué hora es la clase de programación,horario
+qué tengo hoy,horario
+cuál es mi agenda de mañana,horario
+qué tengo programado esta semana,horario
+mi horario,horario
+tengo clase hoy,horario
+qué hay en mi calendario,horario
+qué actividades tengo el viernes,horario
+cuál es mi agenda,horario
+qué tengo el lunes,horario
+dame tips para estudiar,estudio
+cómo me preparo para el parcial,estudio
+consejos para organizar mi tiempo,estudio
+cómo estudio mejor,estudio
+estoy estresado con tantas entregas,estudio
+cómo me concentro,estudio
+técnicas de estudio,estudio
+cómo no procrastinar,estudio
+recomendaciones para el examen final,estudio
+estoy perdida en cálculo me ayudas,estudio
+eres una ia,sobre_bot
+eres un robot,sobre_bot
+cómo funcionas,sobre_bot
+quién te creó,sobre_bot
+qué inteligencia artificial usas,sobre_bot
+guardas mis mensajes,sobre_bot
+eres chatgpt,sobre_bot
+cómo aprendes,sobre_bot
+qué tan confiable eres,sobre_bot
+eres una persona,sobre_bot
+quiero preguntarle algo al profesor,crear_consulta
+cómo creo una consulta,crear_consulta
+quiero enviar una duda al docente,crear_consulta
+necesito hacer una pregunta formal,crear_consulta
+cómo le pregunto a la profe sobre el trabajo,crear_consulta
+quiero abrir una consulta académica,crear_consulta
+dónde pongo mi pregunta para el profe,crear_consulta
 cómo funciona la regla de la cadena,duda_academica
 no entiendo cómo validar un formulario en javascript,duda_academica
 cómo se hace un join en sql,duda_academica
@@ -54,9 +146,46 @@ no entiendo el error de cors,duda_academica
 cómo cito una página web en el ensayo,duda_academica
 cómo derivo una función logarítmica,duda_academica
 explícame qué es el dom,duda_academica
+qué es una derivada,duda_academica
+me podrías explicar qué es una derivada,duda_academica
+qué es normalizar una base de datos,duda_academica
+no entiendo nada de sql,duda_academica
+cómo hago un formulario en html,duda_academica
+cuál es la diferencia entre let y const,duda_academica
+qué es un límite en cálculo,duda_academica
+cómo escribo una buena introducción,duda_academica
+qué es una tesis en un ensayo,duda_academica
+para qué sirve una vista en sql,duda_academica
+cómo funciona flexbox,duda_academica
+qué significa que una función sea continua,duda_academica
+cómo se usa el group by,duda_academica
+qué es una promesa en javascript,duda_academica
+cómo parafraseo sin plagiar,duda_academica
+explícame la integración por partes,duda_academica
+qué es el modelo entidad relación,duda_academica
 gracias,despedida
 muchas gracias aulabot,despedida
 chao,despedida
 eso era todo,despedida
 listo gracias por la ayuda,despedida
 hasta luego,despedida
+nos vemos,despedida
+bye,despedida
+perfecto gracias,despedida
+te pasaste gracias,despedida
+qué pasó con mi consulta,mis_consultas
+ya me respondieron la duda,mis_consultas
+el profe contestó mi pregunta,mis_consultas
+estado de mis consultas,mis_consultas
+tengo consultas abiertas,mis_consultas
+alguien respondió mi consulta de sql,mis_consultas
+mis preguntas al docente,mis_consultas
+cuántas consultas tengo sin resolver,mis_consultas
+revisaron mi consulta,mis_consultas
+me siento abrumado con el semestre,estudio
+no doy abasto con todo,estudio
+cómo organizo mis entregas,estudio
+oye qué me toca entregar el viernes,entregas
+cuál es el docente de cálculo,docentes
+tengo reunión con la profe,tutorias
+hay que llevar algo a clase,anuncios

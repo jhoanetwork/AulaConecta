@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     )
 
     applicationinsights_connection_string: str = ""
+
+    # Capa generativa opcional de AulaBot (Claude). Sin API key, AulaBot usa solo el NLP local.
+    anthropic_api_key: str = ""
+    llm_enabled: bool = True
+    llm_model: str = "claude-haiku-5-5"
+    llm_max_calls_per_hour: int = 20
     login_rate_limit_per_minute: int = 5
     static_dir: Path = Path(__file__).resolve().parent / "static"
 
