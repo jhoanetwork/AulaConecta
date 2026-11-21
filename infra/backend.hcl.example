@@ -1,0 +1,7 @@
+# Copia como backend.hcl (ignorado por git) con los outputs del bootstrap:
+#   terraform init -backend-config=backend.hcl
+resource_group_name  = "rg-aulaconecta-tfstate-xxx"
+storage_account_name = "staulaconectatfxxxxx"
+container_name       = "tfstate"
+key                  = "aulaconecta-dev.tfstate"
+use_azuread_auth     = true
