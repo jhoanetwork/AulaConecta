@@ -129,11 +129,11 @@ locals {
 resource "azurerm_federated_identity_credential" "github" {
   for_each = local.federated_subjects
 
-  name      = "github-${each.key}"
-  parent_id = azurerm_user_assigned_identity.github.id
-  audience  = ["api://AzureADTokenExchange"]
-  issuer    = "https://token.actions.githubusercontent.com"
-  subject   = each.value
+  name                      = "github-${each.key}"
+  user_assigned_identity_id = azurerm_user_assigned_identity.github.id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = "https://token.actions.githubusercontent.com"
+  subject                   = each.value
 }
 
 # Contributor: crea y modifica recursos.
