@@ -1,0 +1,128 @@
+name: Infraestructura (Terraform)
+
+on:
+  pull_request:
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+  push:
+    branches: [main]
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-dev
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: "1.9.8"
+  TF_DIR: infra
+  TF_VAR_FILE: environments/dev.tfvars
+  ARM_USE_OIDC: "true"
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_owner_email: ${{ vars.OWNER_EMAIL }}
+  TF_VAR_owner_object_id: ${{ vars.OWNER_OBJECT_ID }}
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  validate:
+    name: Formato, validación y seguridad
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff
+        working-directory: ${{ env.TF_DIR }}
+      - name: terraform validate
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+        working-directory: ${{ env.TF_DIR }}
+      - uses: terraform-linters/setup-tflint@v4
+      - name: tflint
+        run: |
+          tflint --init
+          tflint --recursive --format compact
+        working-directory: ${{ env.TF_DIR }}
+      - name: checkov (informativo)
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: ${{ env.TF_DIR }}
+          framework: terraform
+          soft_fail: true
+          quiet: true
+
+  plan:
+    name: Plan (PR)
+    if: github.event_name == 'pull_request'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - name: terraform init
+        run: >-
+          terraform init -input=false
+          -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}"
+          -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
+          -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}"
+          -backend-config="key=aulaconecta-dev.tfstate"
+        working-directory: ${{ env.TF_DIR }}
+      - name: terraform plan
+        id: plan
+        run: |
+          terraform plan -input=false -no-color -var-file="$TF_VAR_FILE" -out=tfplan | tee plan.txt
+        working-directory: ${{ env.TF_DIR }}
+      - name: Comentar el plan en el PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const plan = fs.readFileSync('${{ env.TF_DIR }}/plan.txt', 'utf8');
+            const summary = (plan.match(/Plan: .*|No changes\..*/) || ['(sin resumen)'])[0];
+            const body = `### Terraform plan (dev)\n**${summary}**\n<details><summary>Ver plan completo</summary>\n\n\`\`\`\n${plan.slice(-60000)}\n\`\`\`\n</details>`;
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+
+  apply:
+    name: Apply (dev)
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - name: terraform init
+        run: >-
+          terraform init -input=false
+          -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}"
+          -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
+          -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}"
+          -backend-config="key=aulaconecta-dev.tfstate"
+        working-directory: ${{ env.TF_DIR }}
+      - name: terraform apply
+        run: terraform apply -input=false -auto-approve -var-file="$TF_VAR_FILE"
+        working-directory: ${{ env.TF_DIR }}
+      - name: Resumen
+        run: |
+          echo "### Infraestructura desplegada" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Web App: $(terraform output -raw webapp_url)" >> "$GITHUB_STEP_SUMMARY"
+        working-directory: ${{ env.TF_DIR }}

@@ -28,6 +28,18 @@ variable "owner_email" {
   }
 }
 
+variable "owner_object_id" {
+  description = "Object ID de tu usuario en Entra ID (az ad signed-in-user show --query id -o tsv). Te da lectura de secretos en Key Vault."
+  type        = string
+  default     = ""
+}
+
+variable "seed_demo" {
+  description = "Siembra datos de demostración al arrancar (solo si la base está vacía)."
+  type        = bool
+  default     = true
+}
+
 variable "repository_url" {
   description = "URL del repositorio (tag)."
   type        = string

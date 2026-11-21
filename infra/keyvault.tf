@@ -25,6 +25,31 @@ resource "azurerm_role_assignment" "kv_app" {
   principal_id         = azurerm_linux_web_app.main.identity[0].principal_id
 }
 
+# Tu usuario puede leer los secretos (por ejemplo la contraseña de los usuarios demo).
+resource "azurerm_role_assignment" "kv_owner" {
+  count = var.owner_object_id == "" ? 0 : 1
+
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = var.owner_object_id
+}
+
+resource "random_password" "seed" {
+  length           = 16
+  special          = true
+  override_special = "!#%*-_"
+}
+
+resource "azurerm_key_vault_secret" "seed_password" {
+  name            = "seed-password"
+  value           = random_password.seed.result
+  key_vault_id    = azurerm_key_vault.main.id
+  content_type    = "text/plain"
+  expiration_date = "2027-12-31T23:59:59Z"
+
+  depends_on = [azurerm_role_assignment.kv_deployer]
+}
+
 resource "random_password" "jwt" {
   length  = 64
   special = false

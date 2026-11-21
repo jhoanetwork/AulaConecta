@@ -52,6 +52,8 @@ resource "azurerm_linux_web_app" "main" {
     STORAGE_CONTAINER                     = azurerm_storage_container.attachments.name
     APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.main.connection_string
     SIGNALR_ENABLED                       = tostring(var.enable_signalr)
+    SEED_DEMO                             = tostring(var.seed_demo)
+    SEED_PASSWORD                         = format(local.kv_ref, azurerm_key_vault_secret.seed_password.name)
     SCM_DO_BUILD_DURING_DEPLOYMENT        = "true"
     WEBSITE_HTTPLOGGING_RETENTION_DAYS    = "7"
   }
