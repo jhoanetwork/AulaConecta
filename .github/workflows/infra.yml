@@ -47,6 +47,8 @@ jobs:
         working-directory: ${{ env.TF_DIR }}
       - uses: terraform-linters/setup-tflint@v4
       - name: tflint
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           tflint --init
           tflint --recursive --format compact
