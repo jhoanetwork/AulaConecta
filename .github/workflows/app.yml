@@ -85,8 +85,9 @@ jobs:
       - name: Buscar la Web App por tags
         id: app
         run: |
-          read -r name host < <(az webapp list \
-            --query "[?tags.proyecto=='aulaconecta' && tags.entorno=='dev'] | [0].[name, defaultHostName]" -o tsv)
+          filter="[?tags.proyecto=='aulaconecta' && tags.entorno=='dev'] | [0]"
+          name=$(az webapp list --query "$filter.name" -o tsv)
+          host=$(az webapp list --query "$filter.defaultHostName" -o tsv)
           if [ -z "$name" ]; then
             echo "::warning::La Web App aún no existe; se desplegará cuando termine el workflow de infraestructura."
             echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
