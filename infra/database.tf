@@ -7,7 +7,7 @@ resource "random_password" "postgres" {
 resource "azurerm_postgresql_flexible_server" "main" {
   name                          = "psql-${local.name_suffix}-${random_string.suffix.result}"
   resource_group_name           = azurerm_resource_group.main.name
-  location                      = azurerm_resource_group.main.location
+  location                      = local.postgres_location
   version                       = "16"
   sku_name                      = var.postgres_sku
   storage_mb                    = var.postgres_storage_mb

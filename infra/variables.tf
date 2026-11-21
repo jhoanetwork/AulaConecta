@@ -57,6 +57,12 @@ variable "app_service_sku" {
   }
 }
 
+variable "postgres_location" {
+  description = "Región de PostgreSQL. Vacío = la misma de la app. Útil si la suscripción no permite el SKU en esa región."
+  type        = string
+  default     = ""
+}
+
 variable "postgres_sku" {
   description = "SKU de PostgreSQL Flexible Server."
   type        = string

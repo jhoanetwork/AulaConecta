@@ -1,5 +1,5 @@
 # Copia este archivo como terraform.tfvars (está ignorado por git) y completa los valores.
 subscription_id   = "00000000-0000-0000-0000-000000000000"
-location          = "westus" # permitidas: eastus, chilecentral, westus, southcentralus, brazilsouth
+location          = "brazilsouth" # permitidas: eastus, chilecentral, westus, southcentralus, brazilsouth
 owner_email       = "tu-correo@ejemplo.com"
 github_repository = "jhoanetwork/AulaConecta"

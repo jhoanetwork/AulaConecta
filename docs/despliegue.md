@@ -22,7 +22,7 @@ En Windows, prueba de verdad las cuotas (App Service F1/B1 y PostgreSQL) de cada
 powershell -ExecutionPolicy Bypass -File scripts\probe-regions.ps1
 ```
 Escribe una región con todo en OK en `infra/environments/dev.tfvars` (`location = "..."`).
-En esta suscripción quedó `westus` (eastus y southcentralus tienen PostgreSQL restringido y sin cuota de App Service).
+En esta suscripción quedó `brazilsouth`: eastus y southcentralus tienen PostgreSQL restringido, y en westus el SKU `Standard_B1ms` aparece en el catálogo pero falla con `SkuNotAvailable` al crearlo. Si te pasa algo así, prueba creando un servidor de verdad (ver historial del PR #19) o usa `postgres_location`.
 
 ## 2. Registrar los proveedores de recursos (una vez por suscripción)
 ```bash
