@@ -152,6 +152,8 @@ class ConsultationOut(ORM):
     course: CourseOut
     attachment: AttachmentOut | None
     reply_count: int = 0
+    ai_urgency: str | None = None
+    ai_urgency_confidence: float | None = None
 
 
 class ConsultationDetail(ConsultationOut):

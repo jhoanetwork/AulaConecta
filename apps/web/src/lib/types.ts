@@ -89,6 +89,8 @@ export interface Consultation {
   attachment: Attachment | null;
   reply_count: number;
   replies?: Reply[];
+  ai_urgency: "alta" | "media" | "baja" | null;
+  ai_urgency_confidence: number | null;
 }
 
 export interface Slot {
@@ -157,4 +159,58 @@ export interface TeacherDashboard {
   stats: { cursos_a_cargo: number; estudiantes: number; por_calificar: number; consultas_abiertas: number };
   performance: { course: string; entregas: number; participacion: number }[];
   agenda: AgendaItem[];
+}
+
+// ------------------------------- IA -------------------------------
+export interface SimilarItem {
+  kind: "consulta" | "anuncio";
+  id: number;
+  title: string;
+  subtitle: string;
+  answer: string;
+  link: string;
+  score: number;
+}
+
+export interface AssistResult {
+  ready: boolean;
+  course?: { id: number | null; name: string; confidence: number; keywords: string[]; alternatives: { name: string; confidence: number }[] };
+  urgency?: { label: "alta" | "media" | "baja"; confidence: number; signals: string[]; method: "modelo" | "hibrido" };
+  similar?: SimilarItem[];
+}
+
+export interface ChatItem {
+  title: string;
+  subtitle: string;
+  link: string;
+}
+
+export interface ChatResponse {
+  intent: string;
+  confidence: number;
+  keywords: string[];
+  reply: string;
+  items: ChatItem[];
+  suggestions: string[];
+}
+
+export interface ModelCard {
+  nombre: string;
+  ejemplos: number;
+  clases: string[];
+  precision_validacion_cruzada: number | null;
+  vocabulario: number;
+}
+
+export interface AIInsights {
+  conversaciones_aulabot: number;
+  intenciones: Record<string, number>;
+  confianza_promedio: number | null;
+  asistencias_consulta: number;
+  dudas_resueltas_por_sugerencia: number;
+  tasa_autoservicio: number | null;
+  respuestas_utiles: number;
+  respuestas_no_utiles: number;
+  urgencia_consultas: Record<string, number>;
+  consultas_urgentes_abiertas: number;
 }

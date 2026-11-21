@@ -51,7 +51,9 @@ def run() -> None:
 
     with SessionLocal() as db:
         if db.scalar(select(User.id).limit(1)):
-            print("La base ya tiene usuarios; no se siembra nada.")
+            ensure_ai_demo(db)
+            db.commit()
+            print("La base ya tiene usuarios; solo se completó la base de conocimiento de IA.")
             return
 
         def user(email: str, name: str, role: Role) -> User:
@@ -240,6 +242,9 @@ def run() -> None:
             ]
         )
 
+        db.flush()
+        ensure_ai_demo(db)
+
         # Tutorías: disponibilidad + una reserva aceptada hoy
         for day in range(0, 5):
             for hour in (9, 11, 15):
@@ -262,6 +267,90 @@ def run() -> None:
         )
         db.commit()
         print("Datos de demostración creados. Usuarios: valentina.lopez@…, ana.torres@…, coordinacion@…")
+
+
+def ensure_ai_demo(db) -> None:
+    """Base de conocimiento para AulaBot y urgencia estimada por IA.
+
+    Es idempotente: sirve tanto en una base nueva como en una ya sembrada (despliegues anteriores).
+    """
+    from app.ai.engine import predict_urgency
+
+    users = {u.email.split("@")[0]: u for u in db.scalars(select(User))}
+    courses = {c.code: c for c in db.scalars(select(Course))}
+    needed = ["daniel.ruiz", "camila.perez", "valentina.lopez", "ana.torres", "carlos.mendoza", "miguel.rojas"]
+    if all(k in users for k in needed) and all(k in courses for k in ("PRG-210", "MAT-201", "COM-105", "BDD-220")):
+        daniel, camila, valentina = users["daniel.ruiz"], users["camila.perez"], users["valentina.lopez"]
+        ana, carlos, miguel = users["ana.torres"], users["carlos.mendoza"], users["miguel.rojas"]
+        web, mate, escrita, bd = courses["PRG-210"], courses["MAT-201"], courses["COM-105"], courses["BDD-220"]
+        # Más consultas resueltas y públicas: base de conocimiento para AulaBot y las recomendaciones.
+        resolved = [
+            (
+                daniel,
+                web,
+                ana,
+                "Error de CORS al consumir la API",
+                "Cuando llamo al backend desde el frontend me sale bloqueado por CORS.",
+                "El servidor debe enviar el encabezado Access-Control-Allow-Origin con el dominio del frontend. "
+                "En FastAPI se configura con CORSMiddleware; en producción conviene servir front y API en el mismo dominio.",
+            ),
+            (
+                camila,
+                mate,
+                carlos,
+                "¿Cómo calculo la recta tangente a una curva?",
+                "No sé qué hacer después de derivar la función.",
+                "Evalúa la derivada en el punto para obtener la pendiente m y usa y - y0 = m (x - x0).",
+            ),
+            (
+                camila,
+                escrita,
+                miguel,
+                "¿Cómo cito una página web en APA 7?",
+                "Tengo que citar un artículo de internet en el ensayo.",
+                "Autor (año, día mes). Título del artículo. Nombre del sitio. URL. Si no hay autor, empieza por el título.",
+            ),
+            (
+                daniel,
+                bd,
+                ana,
+                "¿Cuál es la diferencia entre llave primaria y llave foránea?",
+                "En el modelo entidad relación no sé cuál usar en la tabla de matrículas.",
+                "La llave primaria identifica cada fila de su tabla; la foránea referencia la primaria de otra tabla. "
+                "En matrículas tendrás dos foráneas: estudiante_id y curso_id.",
+            ),
+            (
+                valentina,
+                web,
+                ana,
+                "¿Cómo hago una petición fetch con async await?",
+                "Quiero traer los datos del servidor sin usar then.",
+                "Declara la función como async y usa const res = await fetch(url); const datos = await res.json(); "
+                "envuélvelo en try/catch para manejar errores.",
+            ),
+        ]
+        existing = set(db.scalars(select(Consultation.title)))
+        for student, course, teacher, title, body, answer in resolved:
+            if title in existing:
+                continue
+            c = Consultation(
+                student_id=student.id,
+                course_id=course.id,
+                teacher_id=teacher.id,
+                title=title,
+                body=body,
+                status=ConsultationStatus.resuelta,
+                created_at=at(-3, 10),
+            )
+            db.add(c)
+            db.flush()
+            db.add(ConsultationReply(consultation_id=c.id, author_id=teacher.id, body=answer, created_at=at(-3, 12)))
+
+    # Urgencia estimada por el componente de IA para las consultas que aún no la tienen.
+    db.flush()
+    for c in db.scalars(select(Consultation).where(Consultation.ai_urgency.is_(None))):
+        pred, _, _ = predict_urgency(f"{c.title}. {c.body}")
+        c.ai_urgency, c.ai_urgency_confidence = pred.label, pred.confidence
 
 
 if __name__ == "__main__":

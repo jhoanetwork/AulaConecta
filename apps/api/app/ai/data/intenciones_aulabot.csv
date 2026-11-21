@@ -1,0 +1,62 @@
+texto,intencion
+hola,saludo
+buenos días,saludo
+buenas tardes aulabot,saludo
+hola qué tal,saludo
+hey cómo estás,saludo
+qué puedes hacer,ayuda
+cómo me ayudas,ayuda
+para qué sirves,ayuda
+qué sabes hacer,ayuda
+ayuda por favor,ayuda
+no sé cómo usar la plataforma,ayuda
+cuándo tengo que entregar,entregas
+qué tareas tengo pendientes,entregas
+cuál es la fecha de entrega del proyecto,entregas
+tengo entregas esta semana,entregas
+qué trabajos me faltan,entregas
+cuándo vence el taller,entregas
+cuándo es la próxima entrega,entregas
+qué debo entregar mañana,entregas
+cuándo es mi tutoría,tutorias
+quiero agendar una tutoría,tutorias
+cómo reservo una tutoría con el profesor,tutorias
+tengo tutorías programadas,tutorias
+necesito una asesoría con la profe,tutorias
+a qué hora es la tutoría de hoy,tutorias
+puedo pedir una sesión de refuerzo,tutorias
+quiero cambiar el horario de mi tutoría,tutorias
+hay anuncios nuevos,anuncios
+qué avisos publicaron los profesores,anuncios
+hay alguna novedad,anuncios
+cuáles son los próximos eventos,anuncios
+cambiaron alguna fecha,anuncios
+qué hay de nuevo en mis cursos,anuncios
+publicaron algo importante,anuncios
+cuándo es la semana de innovación,anuncios
+tengo mensajes sin leer,mensajes
+quiero escribirle al profesor,mensajes
+cómo hablo con mi docente,mensajes
+me respondieron el mensaje,mensajes
+cómo envío un mensaje al grupo,mensajes
+cómo va mi promedio,progreso
+cuál es mi nota,progreso
+cómo voy en los cursos,progreso
+qué porcentaje llevo del curso,progreso
+cuál es mi rendimiento,progreso
+cómo funciona la regla de la cadena,duda_academica
+no entiendo cómo validar un formulario en javascript,duda_academica
+cómo se hace un join en sql,duda_academica
+tengo una duda sobre las normas apa,duda_academica
+cómo se calcula una integral definida,duda_academica
+qué es una llave foránea,duda_academica
+no entiendo el error de cors,duda_academica
+cómo cito una página web en el ensayo,duda_academica
+cómo derivo una función logarítmica,duda_academica
+explícame qué es el dom,duda_academica
+gracias,despedida
+muchas gracias aulabot,despedida
+chao,despedida
+eso era todo,despedida
+listo gracias por la ayuda,despedida
+hasta luego,despedida

@@ -190,6 +190,9 @@ class Consultation(TimestampMixin, Base):
     is_public: Mapped[bool] = mapped_column(Boolean, default=True)
     attachment_id: Mapped[int | None] = mapped_column(ForeignKey("attachments.id"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    # Resultado del componente de IA al crear la consulta (para priorizar la bandeja del docente).
+    ai_urgency: Mapped[str | None] = mapped_column(String(10))
+    ai_urgency_confidence: Mapped[float | None] = mapped_column()
 
     student: Mapped[User] = relationship(foreign_keys=[student_id])
     teacher: Mapped[User | None] = relationship(foreign_keys=[teacher_id])
@@ -289,3 +292,15 @@ class Notification(TimestampMixin, Base):
     title: Mapped[str] = mapped_column(String(200))
     link: Mapped[str] = mapped_column(String(200), default="/")
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AIEvent(TimestampMixin, Base):
+    """Uso del componente de IA. No guarda el texto escrito por el usuario (minimización de datos)."""
+
+    __tablename__ = "ai_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))
+    kind: Mapped[str] = mapped_column(String(30), index=True)  # chat | asistente | sugerencia_util | ...
+    label: Mapped[str | None] = mapped_column(String(60))
+    confidence: Mapped[float | None] = mapped_column()

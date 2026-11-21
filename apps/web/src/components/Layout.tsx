@@ -15,8 +15,10 @@ import {
   MessageCircle,
   Search,
   Settings,
+  Sparkles,
   X,
 } from "lucide-react";
+import AulaBot from "./AulaBot";
 import { api } from "../lib/api";
 import { useAuth, useUser } from "../lib/auth";
 import { relative } from "../lib/format";
@@ -49,6 +51,7 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
     { to: "/anuncios", label: "Anuncios", icon: Megaphone },
     { to: "/consultas", label: "Consultas académicas", icon: CircleHelp },
     { to: "/tutorias", label: "Tutorías", icon: CalendarDays },
+    { to: "/ia", label: "Inteligencia artificial", icon: Sparkles },
   ];
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-medium transition ${
@@ -228,9 +231,10 @@ export default function Layout() {
             <UserMenu />
           </div>
         </header>
-        <main className="flex-1 px-4 py-6 sm:px-8">
+        <main className="flex-1 px-4 py-6 pb-24 sm:px-8">
           <Outlet />
         </main>
+        <AulaBot />
       </div>
     </div>
   );
