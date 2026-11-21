@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.ai.engine import predict_urgency
 from app.deps import DB, CurrentUser, StudentUser, ensure_course_access, user_course_ids
 from app.models import Attachment, Consultation, ConsultationReply, ConsultationStatus, Role, User
 from app.notify import notify
@@ -90,9 +91,19 @@ def create_consultation(data: ConsultationIn, user: StudentUser, db: DB) -> Cons
         if not att or att.owner_id != user.id:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Adjunto inválido")
     c = Consultation(student_id=user.id, teacher_id=course.teacher_id, **data.model_dump())
+    # Componente de IA: urgencia estimada para priorizar la bandeja del docente.
+    urgency, _, _ = predict_urgency(f"{data.title}. {data.body}")
+    c.ai_urgency, c.ai_urgency_confidence = urgency.label, urgency.confidence
     db.add(c)
     db.flush()
-    notify(db, [course.teacher_id], "consulta", f"Nueva consulta en {course.name}: {c.title}", f"/consultas?id={c.id}")
+    prefix = "🔴 Urgente · " if urgency.label == "alta" else ""
+    notify(
+        db,
+        [course.teacher_id],
+        "consulta",
+        f"{prefix}Nueva consulta en {course.name}: {c.title}",
+        f"/consultas?id={c.id}",
+    )
     db.commit()
     db.refresh(c)
     return _with_count(db, [c])[0]

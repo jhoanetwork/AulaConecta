@@ -1,0 +1,81 @@
+texto,curso,urgencia
+No entiendo cómo aplicar la regla de la cadena en funciones compuestas,Matemáticas II,media
+¿Cómo se deriva una función con raíz cuadrada y un polinomio adentro?,Matemáticas II,media
+Mañana es el parcial y no sé resolver límites al infinito,Matemáticas II,alta
+¿La derivada implícita entra en el examen de hoy?,Matemáticas II,alta
+¿Me puede recomendar videos para repasar integrales por partes?,Matemáticas II,baja
+Tengo dudas con el taller de derivadas que se entrega hoy a medianoche,Matemáticas II,alta
+¿Cuál es la diferencia entre derivada y diferencial?,Matemáticas II,baja
+No me da el resultado del ejercicio 5 de máximos y mínimos,Matemáticas II,media
+¿Cómo calculo la recta tangente a una curva en un punto?,Matemáticas II,media
+¿Para el parcial podemos usar calculadora científica?,Matemáticas II,media
+No sé cuándo usar la regla de L'Hôpital en un límite indeterminado,Matemáticas II,media
+Profe no pude entregar el taller de límites porque se cayó la plataforma y vence hoy,Matemáticas II,alta
+¿Hay material extra sobre series de Taylor?,Matemáticas II,baja
+¿Cómo se resuelve una integral con sustitución trigonométrica?,Matemáticas II,media
+Me sale negativo el área bajo la curva en la integral definida,Matemáticas II,media
+¿El examen final es acumulativo o solo de integrales?,Matemáticas II,media
+Me gustaría profundizar en ecuaciones diferenciales por mi cuenta,Matemáticas II,baja
+Urgente no entiendo la derivada del logaritmo natural y el quiz es en una hora,Matemáticas II,alta
+¿Qué significa que una función sea continua en un intervalo?,Matemáticas II,baja
+¿Cómo encuentro los puntos de inflexión con la segunda derivada?,Matemáticas II,media
+¿Cómo valido un formulario con JavaScript antes de enviarlo?,Programación web,media
+Mi página no carga el archivo CSS y no sé por qué,Programación web,media
+Me sale error de CORS al consumir la API desde el frontend,Programación web,media
+El proyecto del sitio web se entrega hoy y el despliegue no funciona,Programación web,alta
+¿Qué diferencia hay entre flexbox y grid en CSS?,Programación web,baja
+¿Cómo hago una petición fetch con async await?,Programación web,media
+No me funciona el evento click en el botón del formulario,Programación web,media
+¿Me recomienda algún curso para aprender React?,Programación web,baja
+El repositorio de GitHub no me deja hacer push y la entrega es en dos horas,Programación web,alta
+¿Cómo hago que la página sea responsive en el celular?,Programación web,media
+¿Qué es el DOM y cómo se manipula con JavaScript?,Programación web,baja
+Se me borró el código del proyecto final y la entrega es mañana,Programación web,alta
+¿Cómo guardo datos en localStorage?,Programación web,media
+¿Es obligatorio usar Bootstrap en el proyecto?,Programación web,media
+No entiendo cómo funcionan las promesas en JavaScript,Programación web,media
+¿Qué etiquetas HTML semánticas debo usar en el header?,Programación web,baja
+El servidor me responde 404 cuando llamo al endpoint de registro,Programación web,media
+¿Cómo valido que el correo institucional tenga el formato correcto con una expresión regular?,Programación web,media
+¿Podemos usar Tailwind en lugar de CSS puro?,Programación web,baja
+No puedo subir el avance del proyecto web y cierra hoy,Programación web,alta
+¿El ensayo final debe ir en normas APA séptima edición?,Comunicación escrita,media
+¿Cuántas palabras debe tener el ensayo argumentativo?,Comunicación escrita,media
+No sé cómo redactar la tesis del ensayo,Comunicación escrita,media
+El ensayo se entrega hoy y no sé cómo citar una página web,Comunicación escrita,alta
+¿Qué conectores lógicos recomienda para la argumentación?,Comunicación escrita,baja
+¿Cómo hago la bibliografía en APA con varios autores?,Comunicación escrita,media
+¿Me recomienda libros para mejorar la redacción académica?,Comunicación escrita,baja
+¿Cuál es la diferencia entre resumen y reseña crítica?,Comunicación escrita,baja
+Mañana es la sustentación oral del ensayo y no tengo clara la estructura,Comunicación escrita,alta
+¿Puedo escribir el ensayo en primera persona?,Comunicación escrita,media
+No sé si mi párrafo de conclusión está bien estructurado,Comunicación escrita,media
+¿Cómo evito el plagio al parafrasear una fuente?,Comunicación escrita,media
+¿El taller de ortografía cuenta para la nota final?,Comunicación escrita,baja
+Urgente el sistema de entregas rechaza mi archivo del ensayo y vence en una hora,Comunicación escrita,alta
+¿Qué tipo de argumentos son válidos en un texto expositivo?,Comunicación escrita,media
+¿Cómo se usan las comillas y la cursiva en citas textuales?,Comunicación escrita,media
+¿Hay algún formato de portada para el ensayo?,Comunicación escrita,baja
+No entiendo la retroalimentación que me dejó en el borrador,Comunicación escrita,media
+¿Cómo organizo las ideas antes de escribir el texto?,Comunicación escrita,baja
+Hoy vence la reseña y no encuentro el texto asignado,Comunicación escrita,alta
+¿Cómo hago una consulta SQL con JOIN entre dos tablas?,Bases de datos,media
+No entiendo la diferencia entre llave primaria y llave foránea,Bases de datos,media
+¿Qué peso tiene el modelo entidad relación en la nota?,Bases de datos,media
+La consulta SQL del taller me da error de sintaxis y se entrega hoy,Bases de datos,alta
+¿Qué es la normalización y hasta qué forma normal hay que llegar?,Bases de datos,media
+¿Me recomienda algún programa para hacer diagramas entidad relación?,Bases de datos,baja
+¿Cómo agrupo resultados con GROUP BY y HAVING?,Bases de datos,media
+No me conecta PostgreSQL desde mi computador y el laboratorio es mañana,Bases de datos,alta
+¿Cuál es la diferencia entre SQL y NoSQL?,Bases de datos,baja
+¿Cómo creo un índice para que la consulta sea más rápida?,Bases de datos,media
+¿Qué es una transacción y para qué sirve el COMMIT?,Bases de datos,media
+Se me corrompió la base de datos del proyecto y la entrega es en unas horas,Bases de datos,alta
+¿Cómo hago una subconsulta dentro de un WHERE?,Bases de datos,media
+¿Podemos usar MySQL en lugar de PostgreSQL en el proyecto?,Bases de datos,baja
+¿Qué cardinalidad uso entre estudiante y curso en el diagrama?,Bases de datos,media
+¿Hay ejercicios adicionales de álgebra relacional?,Bases de datos,baja
+No entiendo cómo funcionan las vistas en SQL,Bases de datos,media
+El quiz de SQL es en una hora y no sé hacer LEFT JOIN,Bases de datos,alta
+¿Cómo inserto varios registros en una sola sentencia INSERT?,Bases de datos,media
+¿Qué es un procedimiento almacenado?,Bases de datos,baja

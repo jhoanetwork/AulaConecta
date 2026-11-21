@@ -7,7 +7,7 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.db import SessionLocal
-from app.routers import announcements, auth, consultations, courses, files, messages, notifications, tutoring
+from app.routers import ai, announcements, auth, consultations, courses, files, messages, notifications, tutoring
 
 settings = get_settings()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -17,6 +17,14 @@ if settings.applicationinsights_connection_string:
     from azure.monitor.opentelemetry import configure_azure_monitor
 
     configure_azure_monitor(connection_string=settings.applicationinsights_connection_string)
+
+if settings.is_production_like:
+    # Precarga los modelos de IA en segundo plano para que la primera consulta no espere el entrenamiento.
+    import threading
+
+    from app.ai import engine as _ai
+
+    threading.Thread(target=lambda: (_ai.intent_model(), _ai.urgency_model()), daemon=True).start()
 
 app = FastAPI(
     title="AulaConecta API",
@@ -53,7 +61,7 @@ def health() -> dict:
         return JSONResponse({"status": "degraded", "database": "error"}, status_code=503)
 
 
-for r in (auth, courses, messages, announcements, consultations, tutoring, notifications, files):
+for r in (auth, courses, messages, announcements, consultations, tutoring, notifications, files, ai):
     api.include_router(r.router)
 app.include_router(api)
 
