@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+*.log
+
+# Env y secretos
+.env
+.env.*
+!.env.example
+
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+backend.hcl
+!backend.hcl.example
+terraform.tfvars
+!environments/*.tfvars
+
+# App
+apps/api/app/static/
+apps/api/uploads/
+*.db
+
+# SO / editores
+.DS_Store
+.vscode/
+.idea/
