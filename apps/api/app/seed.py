@@ -51,7 +51,9 @@ def run() -> None:
 
     with SessionLocal() as db:
         if db.scalar(select(User.id).limit(1)):
-            print("La base ya tiene usuarios; no se siembra nada.")
+            ensure_ai_demo(db)
+            db.commit()
+            print("La base ya tiene usuarios; solo se completó la base de conocimiento de IA.")
             return
 
         def user(email: str, name: str, role: Role) -> User:
@@ -240,6 +242,47 @@ def run() -> None:
             ]
         )
 
+        db.flush()
+        ensure_ai_demo(db)
+
+        # Tutorías: disponibilidad + una reserva aceptada hoy
+        for day in range(0, 5):
+            for hour in (9, 11, 15):
+                db.add(TutoringSlot(teacher_id=ana.id, starts_at=at(day, hour), ends_at=at(day, hour + 1)))
+            db.add(TutoringSlot(teacher_id=carlos.id, starts_at=at(day, 10), ends_at=at(day, 11)))
+        booked = TutoringSlot(teacher_id=ana.id, starts_at=at(0, 14), ends_at=at(0, 15), is_booked=True)
+        db.add(booked)
+        db.flush()
+        db.add(
+            TutoringBooking(
+                student_id=valentina.id,
+                teacher_id=ana.id,
+                course_id=web.id,
+                slot_id=booked.id,
+                starts_at=booked.starts_at,
+                ends_at=booked.ends_at,
+                reason="Revisión del proyecto web",
+                status=BookingStatus.aceptada,
+            )
+        )
+        db.commit()
+        print("Datos de demostración creados. Usuarios: valentina.lopez@…, ana.torres@…, coordinacion@…")
+
+
+def ensure_ai_demo(db) -> None:
+    """Base de conocimiento para AulaBot y urgencia estimada por IA.
+
+    Es idempotente: sirve tanto en una base nueva como en una ya sembrada (despliegues anteriores).
+    """
+    from app.ai.engine import predict_urgency
+
+    users = {u.email.split("@")[0]: u for u in db.scalars(select(User))}
+    courses = {c.code: c for c in db.scalars(select(Course))}
+    needed = ["daniel.ruiz", "camila.perez", "valentina.lopez", "ana.torres", "carlos.mendoza", "miguel.rojas"]
+    if all(k in users for k in needed) and all(k in courses for k in ("PRG-210", "MAT-201", "COM-105", "BDD-220")):
+        daniel, camila, valentina = users["daniel.ruiz"], users["camila.perez"], users["valentina.lopez"]
+        ana, carlos, miguel = users["ana.torres"], users["carlos.mendoza"], users["miguel.rojas"]
+        web, mate, escrita, bd = courses["PRG-210"], courses["MAT-201"], courses["COM-105"], courses["BDD-220"]
         # Más consultas resueltas y públicas: base de conocimiento para AulaBot y las recomendaciones.
         resolved = [
             (
@@ -286,7 +329,10 @@ def run() -> None:
                 "envuélvelo en try/catch para manejar errores.",
             ),
         ]
+        existing = set(db.scalars(select(Consultation.title)))
         for student, course, teacher, title, body, answer in resolved:
+            if title in existing:
+                continue
             c = Consultation(
                 student_id=student.id,
                 course_id=course.id,
@@ -300,36 +346,11 @@ def run() -> None:
             db.flush()
             db.add(ConsultationReply(consultation_id=c.id, author_id=teacher.id, body=answer, created_at=at(-3, 12)))
 
-        # Urgencia estimada por el componente de IA para todas las consultas sembradas.
-        from app.ai.engine import predict_urgency
-
-        db.flush()
-        for c in db.scalars(select(Consultation)):
-            pred, _, _ = predict_urgency(f"{c.title}. {c.body}")
-            c.ai_urgency, c.ai_urgency_confidence = pred.label, pred.confidence
-
-        # Tutorías: disponibilidad + una reserva aceptada hoy
-        for day in range(0, 5):
-            for hour in (9, 11, 15):
-                db.add(TutoringSlot(teacher_id=ana.id, starts_at=at(day, hour), ends_at=at(day, hour + 1)))
-            db.add(TutoringSlot(teacher_id=carlos.id, starts_at=at(day, 10), ends_at=at(day, 11)))
-        booked = TutoringSlot(teacher_id=ana.id, starts_at=at(0, 14), ends_at=at(0, 15), is_booked=True)
-        db.add(booked)
-        db.flush()
-        db.add(
-            TutoringBooking(
-                student_id=valentina.id,
-                teacher_id=ana.id,
-                course_id=web.id,
-                slot_id=booked.id,
-                starts_at=booked.starts_at,
-                ends_at=booked.ends_at,
-                reason="Revisión del proyecto web",
-                status=BookingStatus.aceptada,
-            )
-        )
-        db.commit()
-        print("Datos de demostración creados. Usuarios: valentina.lopez@…, ana.torres@…, coordinacion@…")
+    # Urgencia estimada por el componente de IA para las consultas que aún no la tienen.
+    db.flush()
+    for c in db.scalars(select(Consultation).where(Consultation.ai_urgency.is_(None))):
+        pred, _, _ = predict_urgency(f"{c.title}. {c.body}")
+        c.ai_urgency, c.ai_urgency_confidence = pred.label, pred.confidence
 
 
 if __name__ == "__main__":
