@@ -142,3 +142,34 @@ def test_gemini_rate_limit_pauses_briefly(monkeypatch):
     monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: _FakeResponse(429, {"error": {"message": "quota"}}))
     assert llm.explain("hola", [], user_id=8) is None
     assert llm.is_paused()
+
+
+def test_gemini_falls_back_when_model_overloaded(monkeypatch):
+    from app.config import get_settings
+
+    calls = []
+
+    def fake_post(url, headers, json, timeout):
+        calls.append(url)
+        if "gemini-flash-latest" in url:
+            return _FakeResponse(503, {"error": {"message": "This model is currently experiencing high demand."}})
+        return _FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": "Respuesta del respaldo"}]}}]})
+
+    monkeypatch.setattr(get_settings(), "llm_provider", "gemini")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "AQ.test-key")
+    monkeypatch.setattr(llm, "_paused_until", 0.0)
+    monkeypatch.setattr(llm.httpx, "post", fake_post)
+    ans = llm.explain("¿qué es una integral?", [], user_id=9)
+    assert ans and ans.text == "Respuesta del respaldo" and ans.model == "gemini-flash-lite-latest"
+    assert len(calls) == 2 and not llm.is_paused()
+
+
+def test_gemini_all_models_overloaded_pauses_briefly(monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "llm_provider", "gemini")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "AQ.test-key")
+    monkeypatch.setattr(llm, "_paused_until", 0.0)
+    monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: _FakeResponse(503, {"error": {"message": "busy"}}))
+    assert llm.explain("hola", [], user_id=10) is None
+    assert llm.is_paused()
