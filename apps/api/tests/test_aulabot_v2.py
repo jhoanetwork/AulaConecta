@@ -173,3 +173,42 @@ def test_gemini_all_models_overloaded_pauses_briefly(monkeypatch):
     monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: _FakeResponse(503, {"error": {"message": "busy"}}))
     assert llm.explain("hola", [], user_id=10) is None
     assert llm.is_paused()
+
+
+def test_gemini_timeout_uses_fallback(monkeypatch):
+    import httpx
+
+    from app.config import get_settings
+
+    def fake_post(url, headers, json, timeout):
+        if "gemini-flash-latest" in url:
+            raise httpx.ReadTimeout("The read operation timed out")
+        assert json["generationConfig"]["thinkingConfig"] == {"thinkingBudget": 0}
+        return _FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": "Un JOIN combina filas."}]}}]})
+
+    monkeypatch.setattr(get_settings(), "llm_provider", "gemini")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "AQ.test-key")
+    monkeypatch.setattr(llm, "_paused_until", 0.0)
+    monkeypatch.setattr(llm.httpx, "post", fake_post)
+    ans = llm.explain("explícame un JOIN", [], user_id=11)
+    assert ans and ans.text == "Un JOIN combina filas." and ans.model == "gemini-flash-lite-latest"
+
+
+def test_gemini_retries_without_thinking_config(monkeypatch):
+    from app.config import get_settings
+
+    bodies = []
+
+    def fake_post(url, headers, json, timeout):
+        bodies.append(dict(json["generationConfig"]))
+        if "thinkingConfig" in json["generationConfig"]:
+            return _FakeResponse(400, {"error": {"message": "thinking_budget is not supported by this model"}})
+        return _FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})
+
+    monkeypatch.setattr(get_settings(), "llm_provider", "gemini")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "AQ.test-key")
+    monkeypatch.setattr(llm, "_paused_until", 0.0)
+    monkeypatch.setattr(llm, "_no_thinking_config", set())
+    monkeypatch.setattr(llm.httpx, "post", fake_post)
+    assert llm.explain("hola", [], user_id=12).text == "ok"
+    assert "thinkingConfig" in bodies[0] and "thinkingConfig" not in bodies[1]
