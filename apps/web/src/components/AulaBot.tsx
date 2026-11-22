@@ -126,7 +126,7 @@ export default function AulaBot() {
                     <p className="whitespace-pre-wrap rounded-2xl rounded-bl-md bg-white px-4 py-2.5 text-sm text-slate-800 shadow-card">{t.text}</p>
                     {t.data?.generated_by && (
                       <p className="flex items-center gap-1 text-[11px] text-violet-600">
-                        <Sparkles className="h-3 w-3" /> Explicación generada por {t.data.generated_by} con información de la plataforma
+                        <Sparkles className="h-3 w-3" /> Explicación generada por IA ({t.data.generated_by}) con información de la plataforma. Verifícala con tu docente.
                       </p>
                     )}
                     {!!(t.data?.entities && (t.data.entities.cursos.length || t.data.entities.docentes.length || t.data.entities.periodo)) && (
