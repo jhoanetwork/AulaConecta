@@ -75,3 +75,24 @@ def test_llm_ignores_unresolved_keyvault_reference(monkeypatch):
 
     monkeypatch.setattr(get_settings(), "anthropic_api_key", "@Microsoft.KeyVault(VaultName=kv;SecretName=x)")
     assert llm.is_enabled() is False
+
+
+def test_llm_pauses_after_billing_error(monkeypatch):
+    from app.config import get_settings
+
+    class FakeError(Exception):
+        status_code = 400
+        message = "Your credit balance is too low"
+
+    class FakeClient:
+        class messages:  # noqa: N801
+            @staticmethod
+            def create(**_):
+                raise FakeError()
+
+    monkeypatch.setattr(get_settings(), "anthropic_api_key", "sk-ant-test")
+    monkeypatch.setattr(llm, "_client", lambda: FakeClient())
+    monkeypatch.setattr(llm, "_paused_until", 0.0)
+    assert llm.explain("¿qué es una derivada?", [], user_id=1) is None
+    assert llm.is_paused()
+    assert llm.explain("¿qué es una integral?", [], user_id=1) is None  # no vuelve a llamar

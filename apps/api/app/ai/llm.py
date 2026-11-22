@@ -62,8 +62,17 @@ def _api_key() -> str:
     return "" if key.startswith("@Microsoft.KeyVault") else key
 
 
+# "Cortacircuitos": si Anthropic rechaza por saldo o credenciales, no se reintenta en cada mensaje.
+_paused_until = 0.0
+PAUSE_SECONDS = 15 * 60
+
+
 def is_enabled() -> bool:
     return get_settings().llm_enabled and bool(_api_key())
+
+
+def is_paused() -> bool:
+    return time.monotonic() < _paused_until
 
 
 @lru_cache
@@ -80,7 +89,8 @@ def _client():
 
 def explain(question: str, context: list[dict], user_id: int) -> LLMAnswer | None:
     """Devuelve la explicación generada o None si la capa está apagada, sin cupo o falla."""
-    if not is_enabled() or not _limiter().allow(user_id):
+    global _paused_until
+    if not is_enabled() or is_paused() or not _limiter().allow(user_id):
         return None
     ctx = "\n".join(f"- [{c['kind']}] {c['title']}: {c['answer']}" for c in context) or "(sin contexto relevante)"
     settings = get_settings()
@@ -96,8 +106,14 @@ def explain(question: str, context: list[dict], user_id: int) -> LLMAnswer | Non
                 }
             ],
         )
-    except Exception:  # noqa: BLE001 - la IA generativa nunca debe tumbar el chat
-        logger.exception("Fallo al llamar al modelo generativo")
+    except Exception as exc:  # noqa: BLE001 - la IA generativa nunca debe tumbar el chat
+        status = getattr(exc, "status_code", None)
+        if status in (400, 401, 403):
+            # Saldo insuficiente, API key inválida o sin permiso: no tiene sentido reintentar enseguida.
+            _paused_until = time.monotonic() + PAUSE_SECONDS
+            logger.warning("Capa generativa pausada 15 min (HTTP %s): %s", status, getattr(exc, "message", exc))
+        else:
+            logger.exception("Fallo al llamar al modelo generativo")
         return None
     text = "".join(getattr(b, "text", "") for b in msg.content).strip()
     if not text:
