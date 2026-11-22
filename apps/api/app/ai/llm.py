@@ -134,14 +134,15 @@ def _call_anthropic(prompt: str) -> LLMAnswer:
     return LLMAnswer(text, model_name(), msg.usage.input_tokens, msg.usage.output_tokens, provider_name())
 
 
-def _call_gemini(prompt: str) -> LLMAnswer:
+def _call_gemini(prompt: str, model: str | None = None) -> LLMAnswer:
+    model = model or model_name()
     body = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"maxOutputTokens": 600, "temperature": 0.3},
     }
     resp = httpx.post(
-        GEMINI_URL.format(model=model_name()),
+        GEMINI_URL.format(model=model),
         headers={"x-goog-api-key": _api_key(), "Content-Type": "application/json"},
         json=body,
         timeout=20.0,
@@ -158,8 +159,25 @@ def _call_gemini(prompt: str) -> LLMAnswer:
     text = "".join(p.get("text", "") for p in parts).strip()
     usage = data.get("usageMetadata", {})
     return LLMAnswer(
-        text, model_name(), usage.get("promptTokenCount", 0), usage.get("candidatesTokenCount", 0), provider_name()
+        text, model, usage.get("promptTokenCount", 0), usage.get("candidatesTokenCount", 0), provider_name()
     )
+
+
+def _gemini_with_fallback(prompt: str) -> LLMAnswer:
+    """Modelo principal y, si está saturado (503) o falla en el servidor (5xx), los modelos de respaldo."""
+    fallbacks = [m.strip() for m in get_settings().llm_fallback_models.split(",") if m.strip()]
+    models = [model_name()] + [m for m in fallbacks if m != model_name()]
+    last: ProviderError | None = None
+    for model in models:
+        try:
+            return _call_gemini(prompt, model)
+        except ProviderError as exc:
+            if exc.status_code is None or exc.status_code < 500:
+                raise
+            logger.warning("Gemini %s no disponible (HTTP %s); probando respaldo", model, exc.status_code)
+            last = exc
+    assert last is not None
+    raise last
 
 
 def explain(question: str, context: list[dict], user_id: int) -> LLMAnswer | None:
@@ -170,14 +188,14 @@ def explain(question: str, context: list[dict], user_id: int) -> LLMAnswer | Non
     ctx = "\n".join(f"- [{c['kind']}] {c['title']}: {c['answer']}" for c in context) or "(sin contexto relevante)"
     prompt = f"CONTEXTO DE LA PLATAFORMA:\n{ctx}\n\nPREGUNTA DEL ESTUDIANTE:\n{question}"
     try:
-        answer = _call_gemini(prompt) if provider() == "gemini" else _call_anthropic(prompt)
+        answer = _gemini_with_fallback(prompt) if provider() == "gemini" else _call_anthropic(prompt)
     except Exception as exc:  # noqa: BLE001 - la IA generativa nunca debe tumbar el chat
         status = getattr(exc, "status_code", None)
         message = getattr(exc, "message", str(exc))
-        if status == 429:
-            # Cuota por minuto de la capa gratuita: se espera un momento y se vuelve a intentar.
+        if status == 429 or (status is not None and status >= 500):
+            # Cuota de la capa gratuita (429) o modelos saturados (5xx): se espera un momento y se reintenta.
             _paused_until = time.monotonic() + RATE_LIMIT_PAUSE_SECONDS
-            logger.warning("Cuota del proveedor %s agotada (429); pausa de 1 min: %s", provider(), message)
+            logger.warning("Proveedor %s no disponible (HTTP %s); pausa de 1 min: %s", provider(), status, message)
         elif status in (400, 401, 403):
             # Saldo insuficiente, API key inválida o sin permiso: no tiene sentido reintentar enseguida.
             _paused_until = time.monotonic() + PAUSE_SECONDS

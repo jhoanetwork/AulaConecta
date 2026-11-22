@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     llm_provider: str = "gemini"  # gemini | anthropic
     llm_enabled: bool = True
     llm_model: str = ""  # vacío = modelo por defecto del proveedor
+    # Modelos de respaldo (separados por coma) si el principal está saturado (503) o falla (5xx).
+    llm_fallback_models: str = "gemini-flash-lite-latest"
     gemini_api_key: str = ""
     anthropic_api_key: str = ""
     llm_max_calls_per_hour: int = 20
