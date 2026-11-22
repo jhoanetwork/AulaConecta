@@ -183,7 +183,7 @@ def test_gemini_timeout_uses_fallback(monkeypatch):
     def fake_post(url, headers, json, timeout):
         if "gemini-flash-latest" in url:
             raise httpx.ReadTimeout("The read operation timed out")
-        assert json["generationConfig"]["thinkingConfig"] == {"thinkingBudget": 0}
+        assert json["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "minimal"}
         return _FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": "Un JOIN combina filas."}]}}]})
 
     monkeypatch.setattr(get_settings(), "llm_provider", "gemini")
@@ -202,7 +202,7 @@ def test_gemini_retries_without_thinking_config(monkeypatch):
     def fake_post(url, headers, json, timeout):
         bodies.append(dict(json["generationConfig"]))
         if "thinkingConfig" in json["generationConfig"]:
-            return _FakeResponse(400, {"error": {"message": "thinking_budget is not supported by this model"}})
+            return _FakeResponse(400, {"error": {"message": "Request contains an invalid argument."}})
         return _FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})
 
     monkeypatch.setattr(get_settings(), "llm_provider", "gemini")

@@ -135,9 +135,10 @@ def _call_anthropic(prompt: str) -> LLMAnswer:
     return LLMAnswer(text, model_name(), msg.usage.input_tokens, msg.usage.output_tokens, provider_name())
 
 
-GEMINI_TIMEOUT = httpx.Timeout(12.0, connect=5.0)
-# Los modelos Flash "piensan" antes de responder; para explicaciones cortas eso solo agrega latencia (y gasta
-# tokens de salida). Si un modelo no acepta esta opción, se reintenta sin ella y se recuerda para ese modelo.
+GEMINI_TIMEOUT = httpx.Timeout(15.0, connect=5.0)
+# Los modelos Gemini 3.x "piensan" antes de responder (nivel "medium" por defecto). Para un chat, el nivel
+# "minimal" es el recomendado por Google para respuestas rápidas. Los 3.x no aceptan apagar el pensamiento
+# (thinkingBudget = 0). Si un modelo rechaza la opción, se reintenta sin ella y se recuerda para ese modelo.
 _no_thinking_config: set[str] = set()
 
 
@@ -159,14 +160,14 @@ def _call_gemini(prompt: str, model: str | None = None) -> LLMAnswer:
     model = model or model_name()
     gen_config: dict = {"maxOutputTokens": 800, "temperature": 0.3}
     if model not in _no_thinking_config:
-        gen_config["thinkingConfig"] = {"thinkingBudget": 0}
+        gen_config["thinkingConfig"] = {"thinkingLevel": "minimal"}
     body = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": gen_config,
     }
     resp = _post_gemini(model, body)
-    if resp.status_code == 400 and "thinkingConfig" in gen_config and "think" in resp.text.lower():
+    if resp.status_code == 400 and "thinkingConfig" in gen_config:
         _no_thinking_config.add(model)
         gen_config.pop("thinkingConfig")
         resp = _post_gemini(model, body)
