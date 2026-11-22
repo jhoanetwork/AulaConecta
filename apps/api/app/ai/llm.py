@@ -29,6 +29,7 @@ SYSTEM_PROMPT = """Eres AulaBot, el asistente académico de AulaConecta, una pla
 Respondes en español neutro y cercano, como un buen monitor académico.
 
 Reglas:
+- Ve directo a la explicación: no saludes ni te presentes (el estudiante ya está en el chat contigo).
 - Explica el concepto con claridad y brevedad (máximo ~150 palabras), con un ejemplo corto si ayuda.
 - Usa primero el CONTEXTO DE LA PLATAFORMA (respuestas de docentes y anuncios). Si lo usas, dilo
   ("según la respuesta de tu docente…").
@@ -134,19 +135,41 @@ def _call_anthropic(prompt: str) -> LLMAnswer:
     return LLMAnswer(text, model_name(), msg.usage.input_tokens, msg.usage.output_tokens, provider_name())
 
 
+GEMINI_TIMEOUT = httpx.Timeout(12.0, connect=5.0)
+# Los modelos Flash "piensan" antes de responder; para explicaciones cortas eso solo agrega latencia (y gasta
+# tokens de salida). Si un modelo no acepta esta opción, se reintenta sin ella y se recuerda para ese modelo.
+_no_thinking_config: set[str] = set()
+
+
+def _post_gemini(model: str, body: dict) -> httpx.Response:
+    try:
+        return httpx.post(
+            GEMINI_URL.format(model=model),
+            headers={"x-goog-api-key": _api_key(), "Content-Type": "application/json"},
+            json=body,
+            timeout=GEMINI_TIMEOUT,
+        )
+    except httpx.TimeoutException as exc:
+        raise ProviderError(504, f"Tiempo de espera agotado ({model})") from exc
+    except httpx.TransportError as exc:
+        raise ProviderError(503, f"Error de red con Gemini ({model}): {exc}") from exc
+
+
 def _call_gemini(prompt: str, model: str | None = None) -> LLMAnswer:
     model = model or model_name()
+    gen_config: dict = {"maxOutputTokens": 800, "temperature": 0.3}
+    if model not in _no_thinking_config:
+        gen_config["thinkingConfig"] = {"thinkingBudget": 0}
     body = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"maxOutputTokens": 600, "temperature": 0.3},
+        "generationConfig": gen_config,
     }
-    resp = httpx.post(
-        GEMINI_URL.format(model=model),
-        headers={"x-goog-api-key": _api_key(), "Content-Type": "application/json"},
-        json=body,
-        timeout=20.0,
-    )
+    resp = _post_gemini(model, body)
+    if resp.status_code == 400 and "thinkingConfig" in gen_config and "think" in resp.text.lower():
+        _no_thinking_config.add(model)
+        gen_config.pop("thinkingConfig")
+        resp = _post_gemini(model, body)
     if resp.status_code != 200:
         try:
             detail = resp.json().get("error", {}).get("message", resp.text)
@@ -156,7 +179,7 @@ def _call_gemini(prompt: str, model: str | None = None) -> LLMAnswer:
     data = resp.json()
     candidates = data.get("candidates") or []
     parts = (candidates[0].get("content") or {}).get("parts", []) if candidates else []
-    text = "".join(p.get("text", "") for p in parts).strip()
+    text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
     usage = data.get("usageMetadata", {})
     return LLMAnswer(
         text, model, usage.get("promptTokenCount", 0), usage.get("candidatesTokenCount", 0), provider_name()
