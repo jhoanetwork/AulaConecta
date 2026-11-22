@@ -64,15 +64,20 @@ asignatura se reentrena con ellas) y ampliando los CSV de entrenamiento.
 - **15 intenciones** con ~190 frases: se sumaron docentes, agenda, consejos de estudio, «sobre AulaBot», crear consulta y estado de mis consultas.
 - **Decisión en cascada:** modelo → si la confianza es baja, reglas de palabras clave → si hay curso/fecha y el turno anterior
   fue de datos, se usa el **contexto** («¿y de programación?») → si no, se trata como duda académica.
-- **Capa generativa opcional (RAG con Claude, `app/ai/llm.py`):** solo para explicar conceptos. Se recuperan las 3 consultas
+- **Capa generativa opcional (RAG, `app/ai/llm.py`):** proveedor configurable (`LLM_PROVIDER`): **Gemini** (por defecto,
+  capa gratuita de Google AI Studio) o Claude. Solo para explicar conceptos. Se recuperan las 3 consultas
   resueltas/anuncios más parecidos y se envían junto a la pregunta, **sin nombre ni datos de la cuenta**. Límite de 20 llamadas
   por usuario por hora, máximo 500 tokens, y si falla o no hay API key, AulaBot sigue con el NLP local.
 
 ### Activar la capa generativa
 ```powershell
-az keyvault secret set --vault-name <kv-aulaconecta-dev-xxxxx> --name anthropic-api-key --value "<tu API key>"
-az webapp restart -g <rg> -n <app>
+# Gemini (por defecto). Para Claude: LLM_PROVIDER=anthropic y secreto anthropic-api-key.
+az keyvault secret set --vault-name <kv-aulaconecta-dev-xxxxx> --name gemini-api-key --value "<tu API key>"
+az webapp restart -g <rg> -n <app>   # solo cuando NO haya un despliegue en curso
 ```
+Ojo con la capa gratuita de Gemini: tiene límites por minuto/día (AulaBot hace una pausa de 1 minuto si recibe 429) y,
+según los términos de Google para el nivel gratuito, el contenido puede usarse para mejorar sus productos. Por eso solo
+se envía la pregunta académica y fragmentos ya visibles, nunca datos de la cuenta.
 Sin el secreto, AulaBot funciona igual pero sin explicaciones generadas. Se apaga con `enable_llm = false` en `dev.tfvars`.
 
 ## Ventajas y limitaciones
@@ -84,7 +89,7 @@ puede equivocarse con preguntas ambiguas; solo español; la urgencia es una esti
 
 ## Consideraciones éticas
 - **Privacidad:** el texto solo sale de AulaConecta si la capa generativa está activa y se trata de una duda académica
-  (va a Anthropic sin datos de la cuenta, y la interfaz lo indica en cada respuesta generada); las sugerencias solo usan información que el usuario ya
+  (va al proveedor —Gemini o Claude— sin datos de la cuenta, y la interfaz lo indica en cada respuesta generada); las sugerencias solo usan información que el usuario ya
   puede ver (las consultas privadas de otros nunca se recomiendan — hay prueba automática de esto).
 - **Minimización de datos:** de cada uso solo se guarda intención y confianza, nunca el mensaje.
 - **Transparencia:** se muestra la confianza, las palabras clave y un aviso de que la IA puede equivocarse.

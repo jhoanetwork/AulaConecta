@@ -12,6 +12,9 @@ from app.routers import ai, announcements, auth, consultations, courses, files, 
 settings = get_settings()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("aulaconecta")
+# El SDK de Azure registra cada envío de telemetría en INFO y llena el log; solo nos interesan advertencias.
+for noisy in ("azure.core.pipeline.policies.http_logging_policy", "azure.monitor.opentelemetry.exporter", "httpx"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
 
 if settings.applicationinsights_connection_string:
     from azure.monitor.opentelemetry import configure_azure_monitor

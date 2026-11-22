@@ -63,7 +63,7 @@ def test_llm_answer_with_rag(valentina, monkeypatch):
 
     monkeypatch.setattr(llm, "explain", fake_explain)
     r = valentina.post("/api/ai/chat", json={"message": "cómo hago fetch con async await"}).json()
-    assert r["generated_by"] == "Claude (Anthropic)"
+    assert r["generated_by"] == "IA generativa"
     assert r["reply"].startswith("Una API REST")
     # RAG: se envían fragmentos de la plataforma, nunca datos de la cuenta.
     assert captured["context"] and "fetch" in captured["context"][0]["title"].lower()
@@ -73,5 +73,72 @@ def test_llm_answer_with_rag(valentina, monkeypatch):
 def test_llm_ignores_unresolved_keyvault_reference(monkeypatch):
     from app.config import get_settings
 
-    monkeypatch.setattr(get_settings(), "anthropic_api_key", "@Microsoft.KeyVault(VaultName=kv;SecretName=x)")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "@Microsoft.KeyVault(VaultName=kv;SecretName=x)")
     assert llm.is_enabled() is False
+
+
+def test_llm_pauses_after_billing_error(monkeypatch):
+    from app.config import get_settings
+
+    class FakeError(Exception):
+        status_code = 400
+        message = "Your credit balance is too low"
+
+    class FakeClient:
+        class messages:  # noqa: N801
+            @staticmethod
+            def create(**_):
+                raise FakeError()
+
+    monkeypatch.setattr(get_settings(), "llm_provider", "anthropic")
+    monkeypatch.setattr(get_settings(), "anthropic_api_key", "sk-ant-test")
+    monkeypatch.setattr(llm, "_client", lambda: FakeClient())
+    monkeypatch.setattr(llm, "_paused_until", 0.0)
+    assert llm.explain("¿qué es una derivada?", [], user_id=1) is None
+    assert llm.is_paused()
+    assert llm.explain("¿qué es una integral?", [], user_id=1) is None  # no vuelve a llamar
+
+
+class _FakeResponse:
+    def __init__(self, status, payload):
+        self.status_code, self._payload, self.text = status, payload, str(payload)
+
+    def json(self):
+        return self._payload
+
+
+def test_gemini_provider_builds_request_and_parses(monkeypatch):
+    from app.config import get_settings
+
+    sent = {}
+
+    def fake_post(url, headers, json, timeout):
+        sent.update(url=url, headers=headers, body=json)
+        return _FakeResponse(
+            200,
+            {
+                "candidates": [{"content": {"parts": [{"text": "La derivada mide el cambio instantáneo."}]}}],
+                "usageMetadata": {"promptTokenCount": 120, "candidatesTokenCount": 30},
+            },
+        )
+
+    monkeypatch.setattr(get_settings(), "llm_provider", "gemini")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "AQ.test-key")
+    monkeypatch.setattr(llm, "_paused_until", 0.0)
+    monkeypatch.setattr(llm.httpx, "post", fake_post)
+    ans = llm.explain("¿qué es una derivada?", [{"kind": "consulta", "title": "Regla", "answer": "..."}], user_id=7)
+    assert ans and ans.provider == "Gemini (Google)" and ans.text.startswith("La derivada")
+    assert sent["url"].endswith("/models/gemini-flash-latest:generateContent")
+    assert sent["headers"]["x-goog-api-key"] == "AQ.test-key"
+    assert "PREGUNTA DEL ESTUDIANTE" in sent["body"]["contents"][0]["parts"][0]["text"]
+
+
+def test_gemini_rate_limit_pauses_briefly(monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "llm_provider", "gemini")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "AQ.test-key")
+    monkeypatch.setattr(llm, "_paused_until", 0.0)
+    monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: _FakeResponse(429, {"error": {"message": "quota"}}))
+    assert llm.explain("hola", [], user_id=8) is None
+    assert llm.is_paused()

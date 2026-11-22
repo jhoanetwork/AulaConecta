@@ -470,7 +470,7 @@ def _reply_duda(db: Session, user: User, message: str, ent: entities.Entities) -
         return {
             "reply": generated.text,
             "items": sources,
-            "generated_by": "Claude (Anthropic)",
+            "generated_by": generated.provider,
         }
     if similar:
         best = similar[0]

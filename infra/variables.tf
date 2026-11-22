@@ -88,15 +88,26 @@ variable "enable_signalr" {
 }
 
 variable "enable_llm" {
-  description = "Habilita la capa generativa de AulaBot (Claude). La API key se guarda a mano en Key Vault como 'anthropic-api-key'."
+  description = "Habilita la capa generativa de AulaBot. La API key se guarda a mano en Key Vault (gemini-api-key o anthropic-api-key)."
   type        = bool
   default     = true
 }
 
-variable "llm_model" {
-  description = "Modelo de Anthropic para las explicaciones de AulaBot."
+variable "llm_provider" {
+  description = "Proveedor de IA generativa: gemini o anthropic."
   type        = string
-  default     = "claude-haiku-5-5"
+  default     = "gemini"
+
+  validation {
+    condition     = contains(["gemini", "anthropic"], var.llm_provider)
+    error_message = "llm_provider debe ser gemini o anthropic."
+  }
+}
+
+variable "llm_model" {
+  description = "Modelo del proveedor. Vacío = el predeterminado (gemini-flash-latest o claude-haiku-5-5)."
+  type        = string
+  default     = ""
 }
 
 variable "enable_budget" {
