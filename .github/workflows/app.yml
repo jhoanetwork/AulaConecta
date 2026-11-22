@@ -34,6 +34,13 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: apps/api/requirements*.txt
+      # Guardián: la app debe importar SOLO con requirements.txt (lo que instala Azure). Así una dependencia que
+      # solo existe en requirements-dev.txt no pasa los tests y luego tumba el arranque en producción.
+      - name: Arranque con dependencias de producción
+        run: |
+          python -m venv /tmp/prod
+          /tmp/prod/bin/pip install -q -r requirements.txt
+          ENVIRONMENT=test DATABASE_URL=sqlite:////tmp/smoke.db /tmp/prod/bin/python -c "import app.main; print('import OK')"
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: ruff format --check .
