@@ -73,17 +73,32 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Si el mismo push también cambió infra/, Terraform puede reiniciar la Web App a mitad del despliegue.
+      # En ese caso este run no despliega: lo hace el run que se dispara al terminar "Infraestructura (Terraform)".
+      - name: ¿Hay cambios de infraestructura en este push?
+        id: infra
+        if: github.event_name == 'push'
+        run: |
+          if git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" | grep -q '^infra/'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Este push cambió infra/: el despliegue se hará al terminar Terraform."
+          fi
       - uses: actions/download-artifact@v8
+        if: steps.infra.outputs.changed != 'true'
         with:
           name: web-dist
           path: apps/api/app/static
       - uses: azure/login@v2
+        if: steps.infra.outputs.changed != 'true'
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Buscar la Web App por tags
         id: app
+        if: steps.infra.outputs.changed != 'true'
         run: |
           filter="[?tags.proyecto=='aulaconecta' && tags.entorno=='dev'] | [0]"
           name=$(az webapp list --query "$filter.name" -o tsv)
@@ -95,18 +110,18 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "url=https://$host" >> "$GITHUB_OUTPUT"
       - name: Desplegar
-        if: steps.app.outputs.skip != 'true'
+        if: steps.infra.outputs.changed != 'true' && steps.app.outputs.skip != 'true'
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ steps.app.outputs.name }}
           package: apps/api
       - name: Prueba de humo
-        if: steps.app.outputs.skip != 'true'
+        if: steps.infra.outputs.changed != 'true' && steps.app.outputs.skip != 'true'
         run: |
-          for i in $(seq 1 20); do
+          for i in $(seq 1 30); do
             if curl -fsS "${{ steps.app.outputs.url }}/api/health"; then echo; echo "OK"; exit 0; fi
-            echo "Esperando a que la app arranque ($i/20)..."; sleep 15
+            echo "Esperando a que la app arranque ($i/30)..."; sleep 15
           done
           echo "::error::La app no respondió en /api/health"; exit 1
-      - if: steps.app.outputs.skip != 'true'
+      - if: steps.infra.outputs.changed != 'true' && steps.app.outputs.skip != 'true'
         run: echo "### App desplegada en ${{ steps.app.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
