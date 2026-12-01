@@ -55,7 +55,7 @@ jobs:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -97,7 +97,7 @@ jobs:
         with:
           name: web-dist
           path: apps/api/app/static
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         if: steps.infra.outputs.changed != 'true'
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
